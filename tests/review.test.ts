@@ -241,12 +241,13 @@ test('nothing sent to a reviewer names the author', async () => {
     '/reviewsys/statistics',
     `/reviewsys/${r._id}`,
     `/reviewsys/${r._id}/with-history`,
+    '/reviewer/dashboard',
   ]) {
     const res = await as('same', 'GET', url);
     assert.equal(res.status, 200, url);
     assert.doesNotMatch(
       JSON.stringify(res.body),
-      /Ada|ada@|submitter|coAuthors|originPdf|originalFilename/,
+      /Ada|ada@|Co Person|submitter|coAuthors|originPdf|originalFilename|manuscriptNumber|copyrightForm/,
       url
     );
   }

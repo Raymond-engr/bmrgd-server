@@ -161,7 +161,8 @@ completed before approval.
 ## Reviewer dashboard
 
 No response names the author. `GET /reviewsys/:id` gives the paper only these fields: `title`, `abstract`, `keywords`,
-`pdfFile`, `revisedPdfFile`, `revisionType`, `revisedFrom`. `GET /reviewsys/assignments`:
+`pdfFile`, `revisedPdfFile`, `revisionType`, `revisedFrom`. In `GET /reviewer/dashboard`, each paper in
+`assignedReviews` has only `title`, `status` and `createdAt`. `GET /reviewsys/assignments`:
 ```json
 { "success": true, "count": 1, "data": [{ "_id": "...", "status": "in_progress", "reviewType": "human",
   "dueDate": "2027-01-18T00:00:00.000Z",

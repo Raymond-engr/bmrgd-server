@@ -479,13 +479,11 @@ class ReviewerController {
         throw new NotFoundError('Reviewer not found');
       }
 
-      // Get assigned journals with details
+      // A reviewer must not learn who wrote a paper, so name what is sent
       const assignedReviews = await Manuscript.find({
         _id: { $in: reviewer.assignedReviews },
         isArchived: false,
-      })
-        .populate('submitter', 'name email')
-        .select('-pdfFile');
+      }).select('title status createdAt');
 
       // Get completed reviews
       const completedReviews = await Review.find({

@@ -112,6 +112,7 @@ test('publishing serves the final PDF and keeps the type', async () => {
   assert.equal(res.status, 200, res.body.message);
   assert.match(res.body.data.pdfFile, /manual_articles\/\d+-final\.pdf$/);
   assert.equal(res.body.data.articleType, 'short_communication');
+  assert.match(res.body.data.pdfSize, /^\d+ KB$/);
   assert.equal(res.body.data.publicationOptions.doiEnabled, false);
   assert.deepEqual(await queued(article._id), ['generate-indexing-metadata']);
 });

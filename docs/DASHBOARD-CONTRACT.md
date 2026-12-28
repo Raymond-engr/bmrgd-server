@@ -4,7 +4,6 @@
 every route is in `swagger.yaml`.
 
 ## Not finished
-- The public site reads `firstPageImage` and `pdfSize` on articles. Nothing provides them.
 - ISSN, DOI prefix, domains and payment account details are still empty in `.env`.
 - DOI registration and Internet Archive upload have not been run with real credentials, and no real email has been sent.
 - Nothing is deployed.
@@ -125,6 +124,9 @@ Approval, normal or override, makes `payment.status` `due`. **Add a control to c
 400 with a `message` when a submitted paper is not `paid` or `waived`, the PDF is missing or not a PDF, or a chosen
 service is off. The refusal for a service that is off also applies to `POST /publication/publications/manual`, which
 needs no payment. A custom DOI skips only DOI registration. Disable Publish until the fee is settled.
+
+Publishing, a manual upload and replacing the PDF also set `pdfSize` and `firstPageImage` on the article, which takes
+about a second. Nothing needs sending. A PDF that cannot be drawn is still published, without `firstPageImage`.
 
 `GET /publication/services` (new) says which switches to enable:
 ```json

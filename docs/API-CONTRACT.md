@@ -42,5 +42,10 @@ Returns 200. A 429 means too many messages.
 
 The email links to `{FRONTEND_URL}/reset-password/{token}`. The link works once, for one hour.
 
+## PDF size and first page
+Published articles carry `pdfSize`, a label such as `432 KB`, and `firstPageImage`, the address of a JPEG of page 1
+under `/uploads/article_pages/`. Both are absent if not yet made, and the picture alone if the PDF could not be drawn.
+Search results carry neither.
+
 ## Paper types on published articles
 `articleType` also accepts `short_communication` and `case_report`. Show `research_article` as "Original article".

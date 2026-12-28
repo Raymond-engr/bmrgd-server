@@ -26,6 +26,8 @@ export interface IArticle extends Document {
   abstract: string;
   keywords: string[];
   pdfFile: string;
+  pdfSize?: string;
+  firstPageImage?: string;
 
   // Authorship
   author: Types.ObjectId;
@@ -116,6 +118,9 @@ const ArticleSchema: Schema<IArticle> = new Schema(
       type: String,
       required: [true, 'PDF file is required'],
     },
+    // Both are read from the final PDF, for the public site
+    pdfSize: String,
+    firstPageImage: String,
 
     author: {
       type: Schema.Types.ObjectId,

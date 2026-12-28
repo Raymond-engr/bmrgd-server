@@ -94,5 +94,6 @@ don't run `rebrand-server.mjs` again.
 - The rules for reviews are in `Review_System/services/`: tally, matching, blind copy check and assigning.
 - `originPdfFile` (or `originRevisedPdfFile`) being set is the record that a copy without names was uploaded.
 - `ADMIN_EMAIL` may be any valid address.
-- Not in any phase yet: the site uses `firstPageImage` and `pdfSize` on articles, and nothing provides them.
-  CORS on `/uploads` is checked in `tests/wholePath.test.ts`.
+- `firstPageImage` and `pdfSize` are made from the final PDF (`Articles/services/pdfAssets.ts`, pdfjs-dist, chosen by
+  Raymond). Articles from before this need `npm run backfill:pdf`. The server needs Node 22.13 or newer.
+- CORS on `/uploads` is checked in `tests/wholePath.test.ts`.

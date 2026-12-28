@@ -9,6 +9,10 @@ import { BadRequestError, NotFoundError } from '../../utils/customErrors';
 import asyncHandler from '../../utils/asyncHandler';
 import logger from '../../utils/logger';
 import {
+  describePdf,
+  removePageImage,
+} from '../../Articles/services/pdfAssets';
+import {
   availableServices,
   readPublicationOptions,
   schedulePublicationJobs,
@@ -146,6 +150,7 @@ class PublicationController {
         article.doi = customDOI;
       }
 
+      await describePdf(article);
       await article.save();
 
       const pdfPath = article.pdfFile.replace(
@@ -262,6 +267,7 @@ class PublicationController {
         article.doi = customDOI;
       }
 
+      await describePdf(article);
       await article.save();
 
       const pdfPath = article.pdfFile.replace(
@@ -642,6 +648,7 @@ class PublicationController {
         }
       }
       article.pdfFile = `${API}/uploads/manual_articles/${req.file.filename}`;
+      await describePdf(article);
     }
 
     await article.save();
@@ -680,6 +687,7 @@ class PublicationController {
       }
     }
 
+    await removePageImage(article.firstPageImage);
     await Article.findByIdAndDelete(id);
     logger.info(`Admin ${user.id} deleted manual article ${id}`);
     res

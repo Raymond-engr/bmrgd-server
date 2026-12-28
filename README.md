@@ -59,6 +59,8 @@ Primary folders in [src/](src/):
 
 ### 1. Install dependencies
 
+Node 22.13 or newer.
+
 ```bash
 npm install
 ```
@@ -98,6 +100,8 @@ npm start
 - `npm run lint:fix`: Run ESLint with auto-fixes.
 - `npm run clean`: Remove `dist/`.
 - `npm run seed:admin`: Seed/create admin user.
+- `npm run backfill:pdf`: Give published articles that lack them a PDF size and first-page picture. Safe to run again.
+  On a built server run `node dist/scripts/addPdfAssets.js`, so it reads `dist/uploads`.
 
 ## API Base and Docs
 
@@ -160,6 +164,7 @@ The server ensures upload folders exist at startup. Main folders under [src/uplo
 - `manual_articles/`
 - `volume_covers/`
 - `email-attachments/`
+- `article_pages/`: pictures of each published PDF's first page, made with `pdfjs-dist`
 
 Copyright forms and the authors' original files are kept in `private-uploads/` at the repository root, which is never
 served. Keep it and `uploads/` on storage that survives a deployment, and back both up.

@@ -43,6 +43,7 @@ const sendReviewSchema = z.object({
   }),
   body: z.object({
     allowRevision: z.boolean(),
+    revisionType: z.enum(['minor', 'major']).optional(),
     commentsForAuthor: z.string().optional(),
     reviewerIds: z.array(z.string().regex(/^[0-9a-fA-F]{24}$/)).optional(),
   }),

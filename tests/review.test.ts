@@ -362,3 +362,62 @@ test('an override needs a reason but no reviews and no copy', async () => {
   const saved = await Manuscript.findById(paper);
   assert.equal(saved.overrideHistory[0].reason, 'The editor decided alone');
 });
+
+test('a revision asked for by an override can be uploaded', async () => {
+  for (const status of ['minor_revision', 'major_revision', 'rejected']) {
+    const paper = await submit();
+    await ctx.call('POST', `/admin/override-decision/${paper}/override`, {
+      status,
+      reason: 'The editor decided alone',
+      silentUpdate: true,
+    });
+    const res = await as(
+      'author',
+      'POST',
+      `/revise-manuscript/${paper}/submit-revision`,
+      file('manuscriptFile')
+    );
+    if (status === 'rejected') {
+      assert.equal(res.status, 400);
+      continue;
+    }
+    assert.equal(res.status, 201, res.body.message);
+    const revision = res.body.data.manuscriptId;
+    assert.equal((await blind(revision)).status, 200);
+    // No reviews were sent, so the editor chooses who reads it
+    assert.equal((await reviewsOf(revision)).length, 0);
+  }
+});
+
+test('the editor rewords a lone review and names the size of the revision', async () => {
+  const paper = await submit();
+  await blind(paper);
+  await assign(paper, {
+    assignmentType: 'manual',
+    reviewerId: String(people.other2._id),
+  });
+  await review(paper, 'other2', 'publishable_with_major_revision');
+  const sent = await ctx.call(
+    'POST',
+    `/admin/manuscript-reviews/${paper}/send-review`,
+    {
+      allowRevision: true,
+      revisionType: 'minor',
+      commentsForAuthor: 'In the words of the editor',
+    }
+  );
+  assert.equal(sent.status, 200, sent.body.message);
+  const saved = await Manuscript.findById(paper);
+  assert.equal(saved.reviewComments.commentsForAuthor, 'In the words of the editor');
+  assert.equal(saved.revisionType, 'minor');
+
+  const res = await as(
+    'author',
+    'POST',
+    `/revise-manuscript/${paper}/submit-revision`,
+    file('manuscriptFile')
+  );
+  assert.equal(res.status, 201, res.body.message);
+  const revision = await Manuscript.findById(res.body.data.manuscriptId);
+  assert.equal(revision.revisionType, 'minor');
+});

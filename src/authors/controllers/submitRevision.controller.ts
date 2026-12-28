@@ -39,10 +39,14 @@ class SubmitRevisionController {
         );
       }
 
-      if (
-        original.status !== ManuscriptStatus.REVIEW_COMMUNICATED ||
-        !original.revisionAllowed
-      ) {
+      // Send Review marks the paper itself; a decision or override names the
+      // revision in the status.
+      const open =
+        original.status === ManuscriptStatus.MINOR_REVISION ||
+        original.status === ManuscriptStatus.MAJOR_REVISION ||
+        (original.status === ManuscriptStatus.REVIEW_COMMUNICATED &&
+          original.revisionAllowed);
+      if (!open) {
         throw new BadRequestError(
           'This manuscript is not currently open for revision.'
         );
@@ -76,6 +80,13 @@ class SubmitRevisionController {
         fileSize: req.file.size,
         fileType: req.file.mimetype,
         revisedFrom: original._id as Types.ObjectId,
+        // An override names the size of the revision only in the status
+        revisionType:
+          original.status === ManuscriptStatus.MINOR_REVISION
+            ? 'minor'
+            : original.status === ManuscriptStatus.MAJOR_REVISION
+              ? 'major'
+              : original.revisionType,
         status: ManuscriptStatus.UNDER_REVIEW,
       });
       await newManuscript.save();

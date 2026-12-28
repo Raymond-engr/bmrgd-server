@@ -29,11 +29,13 @@ class SendReviewController {
       }
 
       const { manuscriptId } = req.params;
-      const { allowRevision, commentsForAuthor, reviewerIds } = req.body as {
-        allowRevision: boolean;
-        commentsForAuthor?: string;
-        reviewerIds?: string[];
-      };
+      const { allowRevision, revisionType, commentsForAuthor, reviewerIds } =
+        req.body as {
+          allowRevision: boolean;
+          revisionType?: 'minor' | 'major';
+          commentsForAuthor?: string;
+          reviewerIds?: string[];
+        };
 
       const manuscript =
         await Manuscript.findById(manuscriptId).populate('submitter');
@@ -74,17 +76,17 @@ class SendReviewController {
         finalReviewerIds = [completedReviews[0].reviewer as Types.ObjectId];
       }
 
-      let finalComments: string;
-      if (completedReviews.length > 1) {
-        if (!commentsForAuthor || !commentsForAuthor.trim()) {
-          throw new BadRequestError(
-            'A summary comment for the author is required when there is more than one review.'
-          );
-        }
-        finalComments = commentsForAuthor;
-      } else {
-        finalComments = completedReviews[0].comments?.commentsForAuthor || '';
+      // The editor's wording is what goes out. A lone reviewer's comment stands
+      // in only when the editor sends none.
+      if (completedReviews.length > 1 && !commentsForAuthor?.trim()) {
+        throw new BadRequestError(
+          'A summary comment for the author is required when there is more than one review.'
+        );
       }
+      const finalComments =
+        commentsForAuthor ??
+        completedReviews[0].comments?.commentsForAuthor ??
+        '';
 
       const submitter = manuscript.submitter as unknown as IUser;
 
@@ -102,6 +104,7 @@ class SendReviewController {
 
       manuscript.status = ManuscriptStatus.REVIEW_COMMUNICATED;
       manuscript.revisionAllowed = !!allowRevision;
+      manuscript.revisionType = allowRevision ? revisionType : undefined;
       manuscript.reviewersForRevision = finalReviewerIds;
       manuscript.reviewComments = {
         ...(manuscript.reviewComments || {}),
@@ -116,7 +119,8 @@ class SendReviewController {
           submitter.name,
           manuscript.title,
           !!allowRevision,
-          manuscript.manuscriptNumber
+          manuscript.manuscriptNumber,
+          manuscript.revisionType
         );
       } catch (error) {
         logger.error('Failed to send review communicated email:', error);

@@ -570,7 +570,8 @@ class EmailService {
     name: string,
     manuscriptTitle: string,
     allowRevision: boolean,
-    manuscriptNumber?: string
+    manuscriptNumber?: string,
+    revisionType?: 'minor' | 'major'
   ): Promise<void> {
     const safeName = escapeHtml(name);
     const safeTitle = escapeHtml(manuscriptTitle);
@@ -588,7 +589,8 @@ class EmailService {
             safeName,
             safeTitle,
             loginUrl,
-            allowRevision
+            allowRevision,
+            revisionType
           ),
           manuscriptNumber
         ),

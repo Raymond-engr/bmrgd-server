@@ -4,7 +4,8 @@ export const reviewCommunicatedTemplate = (
   name: string,
   manuscriptTitle: string,
   loginUrl: string,
-  allowRevision: boolean
+  allowRevision: boolean,
+  revisionType?: 'minor' | 'major'
 ): string => `
 <html>
 <head><style type="text/css">${commonStyles}</style></head>
@@ -16,8 +17,8 @@ export const reviewCommunicatedTemplate = (
     <div class="proposal-title">"${manuscriptTitle}"</div>
     ${
       allowRevision
-        ? `<p>Please log in to your dashboard to view the reviewer comments and submit a revised version of your manuscript.</p>`
-        : `<p>Please log in to your dashboard to view the reviewer comments. A final decision will be communicated separately.</p>`
+        ? `<p>Please log in to your dashboard to view the editor's comments and submit a ${revisionType ? `${revisionType} revision` : 'revised version'} of your manuscript.</p>`
+        : `<p>Please log in to your dashboard to view the editor's comments. A final decision will be communicated separately.</p>`
     }
     <a href="${loginUrl}" class="button">View Review</a>
   </div>

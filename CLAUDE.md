@@ -10,6 +10,8 @@ Express 5, TypeScript and MongoDB API for BMRGD-Biomedical Journal, adapted from
 
 ## Commands
 `npm run dev`, `npm run worker` (background jobs), `npm run build`, `npm run lint`, `npm run seed:admin`.
+`npm test` runs `tests/` against an in-memory MongoDB. Its error handler only replies when `NODE_ENV` is
+`development` or `production`.
 The code started with 168 lint errors. Add none, and don't fix old ones in unrelated work.
 
 ## Layout

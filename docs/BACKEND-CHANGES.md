@@ -4,19 +4,19 @@ The renaming script has already changed names, colours, the email look, publishe
 This file is about behaviour. Tick a box when it is built and tested. Paths are under `src/`.
 
 ## Phase 1: approval and publishing
-- [ ] **Approving a paper fails today.** `finalDecisions.controller.ts` and `overrideDecision.controller.ts` create an
+- [x] **Approving a paper fails today.** `finalDecisions.controller.ts` and `overrideDecision.controller.ts` create an
   `Article` without `volume` and `issue`, which `article.model.ts` requires. Validation throws, so a normal approval never
-  saves, and an override saves the status but returns 500 with no article. Require both only when `isPublished` is true.
-- [ ] Both files build that article in the same way. Move it into one shared function.
-- [ ] **Published papers offer the wrong file.** The article gets the reviewers' Word file as `pdfFile`, and
+  saves, and an override saves the status but returns 400 with no article. Require both only when `isPublished` is true.
+- [x] Both files build that article in the same way. Move it into one shared function.
+- [x] **Published papers offer the wrong file.** The article gets the reviewers' Word file as `pdfFile`, and
   `updateManualArticle` refuses papers that came from a submission. Accept a final PDF on
   `POST /publication/publications/:articleId/publish` (multipart, `pdfFile`), and refuse to publish without one.
-- [ ] Add `short_communication` and `case_report` to `ArticleType`. Copy the type from the manuscript on approval.
-- [ ] DOI, Internet Archive and new-paper emails stay per-paper choices, as in UBJH. Add
+- [x] Add `short_communication` and `case_report` to `ArticleType`. Copy the type from the manuscript on approval.
+- [x] DOI, Internet Archive and new-paper emails stay per-paper choices, as in UBJH. Add
   `GET /publication/services` returning `{ doi, internetArchive, notifications }`, each true only when its credentials are in
   `.env`. Refuse a publish that asks for one that is off, with a clear message. Metadata for indexing always runs.
-- [ ] A custom DOI should skip only DOI registration. Today it skips every job, emails included.
-- [ ] Public article responses include every co-author's email. Return an email for the main author only.
+- [x] A custom DOI should skip only DOI registration. Today it skips every job, emails included.
+- [x] Public article responses include every co-author's email. Return an email for the main author only.
 
 ## Phase 2: submission
 - [ ] Follow "Submit a paper" in API-CONTRACT.md: copyright form, paper type, phone, optional ORCID, .doc files, limits.

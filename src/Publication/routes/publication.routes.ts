@@ -1,4 +1,5 @@
-import { Router } from 'express';
+import { Router, ErrorRequestHandler } from 'express';
+import fs from 'fs';
 import volumeController from '../controllers/volume.controller';
 import issueController from '../controllers/issue.controller';
 import publicationController from '../controllers/publication.controller';
@@ -10,6 +11,7 @@ import {
   authenticateAdminToken,
   rateLimiter,
 } from '../../middleware/auth.middleware';
+import { BadRequestError } from '../../utils/customErrors';
 import multer from 'multer';
 import path from 'path';
 
@@ -71,10 +73,16 @@ const uploadArticlePdf = multer({
     if (file.mimetype === 'application/pdf') {
       cb(null, true);
     } else {
-      cb(new Error('Invalid file type. Only PDF allowed.'));
+      cb(new BadRequestError('Invalid file type. Only PDF allowed.'));
     }
   },
 });
+
+// A refused request must not leave its upload behind
+const removeUploadOnError: ErrorRequestHandler = (err, req, res, next) => {
+  if (req.file) fs.unlink(req.file.path, () => undefined);
+  next(err);
+};
 
 const uploadVolumeCoverFields = uploadVolumeCover.fields([
   { name: 'coverImage', maxCount: 1 },
@@ -169,6 +177,13 @@ router.delete(
 
 // Publication Management
 router.get(
+  '/services',
+  authenticateAdminToken,
+  adminRateLimiter,
+  publicationController.getServices
+);
+
+router.get(
   '/publications/pending',
   authenticateAdminToken,
   adminRateLimiter,
@@ -179,7 +194,9 @@ router.post(
   '/publications/:articleId/publish',
   authenticateAdminToken,
   adminRateLimiter,
-  publicationController.publishArticle
+  uploadArticlePdf.single('pdfFile'),
+  publicationController.publishArticle,
+  removeUploadOnError
 );
 
 router.post(
@@ -187,7 +204,8 @@ router.post(
   authenticateAdminToken,
   adminRateLimiter,
   uploadArticlePdf.single('pdfFile'),
-  publicationController.createAndPublishManualArticle
+  publicationController.createAndPublishManualArticle,
+  removeUploadOnError
 );
 
 // Failed Jobs Management

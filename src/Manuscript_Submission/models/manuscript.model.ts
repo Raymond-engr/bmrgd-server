@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
+import { ArticleType } from '../../Articles/model/article.model';
 
 // Manuscript status through the workflow
 export enum ManuscriptStatus {
@@ -40,6 +41,7 @@ export interface IManuscript extends Document {
   originRevisedPdfFile?: string;
 
   // Authorship
+  articleType?: ArticleType;
   submitter: Types.ObjectId; // Reference to User (primary author)
   coAuthors: Types.ObjectId[]; // Co-authors who are also users or will be users as they'll be created as users upon submission
   incompleteCoAuthors: Types.ObjectId[]; // Co-authors with incomplete information
@@ -135,6 +137,11 @@ const ManuscriptSchema: Schema<IManuscript> = new Schema(
     },
     originRevisedPdfFile: {
       type: String,
+    },
+
+    articleType: {
+      type: String,
+      enum: Object.values(ArticleType),
     },
 
     // Authorship

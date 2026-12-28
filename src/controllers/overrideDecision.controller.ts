@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import Manuscript, {
   ManuscriptStatus,
 } from '../Manuscript_Submission/models/manuscript.model';
-import Article from '../Articles/model/article.model';
+import createArticleFromManuscript from '../Articles/services/articleFromManuscript';
 import { NotFoundError, UnauthorizedError } from '../utils/customErrors';
 import asyncHandler from '../utils/asyncHandler';
 import logger from '../utils/logger';
@@ -76,49 +76,8 @@ class OverrideDecisionController {
 
       await manuscript.save();
 
-      // NEW: Create Article if status is set to APPROVED
       if (status === ManuscriptStatus.APPROVED) {
-        // Check if article already exists
-        const existingArticle = await Article.findOne({
-          manuscriptId: manuscript._id,
-        });
-
-        if (!existingArticle) {
-          const newArticle = new Article({
-            title: manuscript.title,
-            abstract: manuscript.abstract,
-            keywords: manuscript.keywords,
-            pdfFile: manuscript.revisedPdfFile || manuscript.pdfFile,
-            author: manuscript.submitter,
-            coAuthors: manuscript.coAuthors,
-            manuscriptId: manuscript._id,
-            // Default options - not published yet
-            publicationOptions: {
-              doiEnabled: false,
-              internetArchiveEnabled: false,
-              emailNotificationEnabled: false,
-            },
-          });
-
-          try {
-            await newArticle.save();
-            logger.info(
-              `Article created from overridden manuscript ${manuscriptId} via admin override`
-            );
-          } catch (saveError: any) {
-            // Handle duplicate key error gracefully
-            if (saveError.code !== 11000) {
-              throw saveError;
-            }
-            logger.warn(
-              `Article already exists for manuscript ${manuscriptId}, skipping creation`
-            );
-          }
-        } else {
-          logger.info(
-            `Article already exists for manuscript ${manuscriptId}, skipping creation`
-          );
-        }
+        await createArticleFromManuscript(manuscript);
       }
 
       // Send notification email unless silent update

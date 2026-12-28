@@ -3,6 +3,10 @@ import mongoose, { Document, Schema, Types } from 'mongoose';
 export enum ArticleType {
   RESEARCH = 'research_article',
   REVIEW = 'review_article',
+  /* eslint-disable no-unused-vars -- the rule misreads enum members */
+  SHORT_COMMUNICATION = 'short_communication',
+  CASE_REPORT = 'case_report',
+  /* eslint-enable no-unused-vars */
   CASE_STUDY = 'case_study',
   BOOK_REVIEW = 'book_review',
   EDITORIAL = 'editorial',
@@ -158,12 +162,24 @@ const ArticleSchema: Schema<IArticle> = new Schema(
     volume: {
       type: Schema.Types.ObjectId,
       ref: 'Volume',
-      required: [true, 'Volume is required'],
+      // An approved paper has none until it is published
+      required: [
+        function () {
+          return (this as unknown as IArticle).isPublished;
+        },
+        'Volume is required',
+      ],
     },
     issue: {
       type: Schema.Types.ObjectId,
       ref: 'Issue',
-      required: [true, 'Issue is required'],
+      // An approved paper has none until it is published
+      required: [
+        function () {
+          return (this as unknown as IArticle).isPublished;
+        },
+        'Issue is required',
+      ],
     },
     articleType: {
       type: String,

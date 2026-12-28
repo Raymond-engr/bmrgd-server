@@ -7,7 +7,11 @@ import User, { IUser } from '../../model/user.model';
 import { BadRequestError, NotFoundError } from '../../utils/customErrors';
 import asyncHandler from '../../utils/asyncHandler';
 import logger from '../../utils/logger';
-import agenda from '../../config/agenda';
+import {
+  availableServices,
+  readPublicationOptions,
+  schedulePublicationJobs,
+} from '../services/publicationServices';
 import path from 'path';
 import fs from 'fs';
 import mongoose, { Types } from 'mongoose';
@@ -53,6 +57,13 @@ class PublicationController {
     }
   );
 
+  // Which optional services can be chosen at publishing
+  getServices = asyncHandler(
+    async (req: Request, res: Response): Promise<void> => {
+      res.status(200).json({ success: true, data: availableServices() });
+    }
+  );
+
   // Publish an article (from manuscript or manual)
   publishArticle = asyncHandler(
     async (req: Request, res: Response): Promise<void> => {
@@ -65,11 +76,13 @@ class PublicationController {
         pages,
         publishDate,
         customDOI,
-        // NEW: Publication options
-        doiEnabled = false,
-        internetArchiveEnabled = false,
-        emailNotificationEnabled = false,
       } = req.body;
+
+      if (!req.file) {
+        throw new BadRequestError('The final PDF is required to publish');
+      }
+
+      const options = readPublicationOptions(req.body);
 
       const article = await Article.findById(articleId)
         .populate('author', 'name email affiliation orcid')
@@ -102,7 +115,9 @@ class PublicationController {
       // Update article with publication details
       article.volume = volumeId;
       article.issue = issueId;
-      article.articleType = articleType || ArticleType.RESEARCH;
+      article.articleType =
+        articleType || article.articleType || ArticleType.RESEARCH;
+      article.pdfFile = `${process.env.API_URL || 'http://localhost:3000'}/uploads/manual_articles/${req.file.filename}`;
 
       if (pages) {
         article.pages = pages;
@@ -112,12 +127,7 @@ class PublicationController {
       article.isPublished = true;
       article.publishedAt = new Date();
 
-      // Store publication options
-      article.publicationOptions = {
-        doiEnabled,
-        internetArchiveEnabled,
-        emailNotificationEnabled,
-      };
+      article.publicationOptions = options;
 
       // Handle custom DOI
       if (customDOI) {
@@ -133,36 +143,12 @@ class PublicationController {
       const baseDir = process.env.NODE_ENV === 'production' ? 'dist' : 'src';
       const fullPdfPath = path.join(process.cwd(), baseDir, pdfPath);
 
-      // Schedule background jobs based on options
-      if (!customDOI) {
-        // Always generate metadata (Google Scholar, BASE, CORE, SEO)
-        await agenda.now('generate-indexing-metadata', {
-          articleId: (article._id as mongoose.Types.ObjectId).toString(),
-        });
-
-        // Conditionally schedule DOI registration
-        if (doiEnabled) {
-          await agenda.now('register-doi', {
-            articleId: (article._id as mongoose.Types.ObjectId).toString(),
-            pdfPath: fullPdfPath,
-          });
-        }
-
-        // Conditionally schedule Internet Archive upload
-        if (internetArchiveEnabled) {
-          await agenda.now('upload-to-archive', {
-            articleId: (article._id as mongoose.Types.ObjectId).toString(),
-            pdfPath: fullPdfPath,
-          });
-        }
-
-        // Conditionally schedule email notifications
-        if (emailNotificationEnabled) {
-          await agenda.now('send-publication-notification', {
-            articleId: (article._id as mongoose.Types.ObjectId).toString(),
-          });
-        }
-      }
+      await schedulePublicationJobs(
+        (article._id as mongoose.Types.ObjectId).toString(),
+        fullPdfPath,
+        options,
+        !!customDOI
+      );
 
       logger.info(`Admin ${user.id} published article ${articleId}`);
 
@@ -190,10 +176,6 @@ class PublicationController {
         pages,
         publishDate,
         customDOI,
-        // NEW: Publication options
-        doiEnabled = false,
-        internetArchiveEnabled = false,
-        emailNotificationEnabled = false,
       } = req.body;
 
       if (!title || !abstract || !volumeId || !issueId || !authorId) {
@@ -203,6 +185,8 @@ class PublicationController {
       if (!req.file) {
         throw new BadRequestError('PDF file is required');
       }
+
+      const options = readPublicationOptions(req.body);
 
       const volume = await Volume.findById(volumeId);
       if (!volume) {
@@ -259,11 +243,7 @@ class PublicationController {
         publishDate: publishDate ? new Date(publishDate) : new Date(),
         isPublished: true,
         publishedAt: new Date(),
-        publicationOptions: {
-          doiEnabled,
-          internetArchiveEnabled,
-          emailNotificationEnabled,
-        },
+        publicationOptions: options,
       });
 
       if (customDOI) {
@@ -279,32 +259,12 @@ class PublicationController {
       const baseDir = process.env.NODE_ENV === 'production' ? 'dist' : 'src';
       const fullPdfPath = path.join(process.cwd(), baseDir, pdfPath);
 
-      // Schedule jobs based on options (same logic as publishArticle)
-      if (!customDOI) {
-        await agenda.now('generate-indexing-metadata', {
-          articleId: (article._id as mongoose.Types.ObjectId).toString(),
-        });
-
-        if (doiEnabled) {
-          await agenda.now('register-doi', {
-            articleId: (article._id as mongoose.Types.ObjectId).toString(),
-            pdfPath: fullPdfPath,
-          });
-        }
-
-        if (internetArchiveEnabled) {
-          await agenda.now('upload-to-archive', {
-            articleId: (article._id as mongoose.Types.ObjectId).toString(),
-            pdfPath: fullPdfPath,
-          });
-        }
-
-        if (emailNotificationEnabled) {
-          await agenda.now('send-publication-notification', {
-            articleId: (article._id as mongoose.Types.ObjectId).toString(),
-          });
-        }
-      }
+      await schedulePublicationJobs(
+        (article._id as mongoose.Types.ObjectId).toString(),
+        fullPdfPath,
+        options,
+        !!customDOI
+      );
 
       logger.info(
         `Admin ${user.id} created and published manual article ${article._id}`
@@ -336,7 +296,7 @@ class PublicationController {
 
       const articles = await Article.find(query)
         .populate('author', 'name email affiliation')
-        .populate('coAuthors', 'name email affiliation')
+        .populate('coAuthors', 'name affiliation')
         .populate('volume', 'volumeNumber year coverImage coverImageIssue2')
         .populate('issue', 'issueNumber')
         .sort({ publishDate: -1 })
@@ -363,7 +323,7 @@ class PublicationController {
 
       const article = await Article.findOne({ _id: id, isPublished: true })
         .populate('author', 'name email affiliation orcid')
-        .populate('coAuthors', 'name email affiliation orcid')
+        .populate('coAuthors', 'name affiliation orcid')
         .populate('volume', 'volumeNumber year coverImage coverImageIssue2')
         .populate('issue', 'issueNumber publishDate')
         .populate('manuscriptId', 'title');
@@ -390,7 +350,7 @@ class PublicationController {
         isPublished: true,
       })
         .populate('author', 'name email affiliation')
-        .populate('coAuthors', 'name email affiliation')
+        .populate('coAuthors', 'name affiliation')
         .sort({ pages: 1 }); // Sort by page number
 
       res.status(200).json({
@@ -418,7 +378,7 @@ class PublicationController {
         isPublished: true,
       })
         .populate('author', 'name email affiliation')
-        .populate('coAuthors', 'name email affiliation')
+        .populate('coAuthors', 'name affiliation')
         .sort({ pages: 1 });
 
       res.status(200).json({
@@ -568,7 +528,7 @@ class PublicationController {
 
       const articles = await Article.find(articleQuery)
         .populate('author', 'name email affiliation')
-        .populate('coAuthors', 'name email affiliation')
+        .populate('coAuthors', 'name affiliation')
         .populate('volume', 'volumeNumber year')
         .populate('issue', 'issueNumber')
         .limit(parseInt(limit as string, 10))

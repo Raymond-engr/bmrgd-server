@@ -132,7 +132,8 @@ class ReassignReviewController {
         await emailService.sendReviewAssignmentEmail(
           newReviewer.email,
           manuscript.title,
-          review.dueDate
+          review.dueDate,
+          manuscript.manuscriptNumber
         );
       } catch (error) {
         logger.error('Failed to send review assignment email:', error);

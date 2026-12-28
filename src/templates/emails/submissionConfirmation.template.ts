@@ -10,12 +10,12 @@ export const submissionConfirmationTemplate = (
     ? 'Manuscript Revision Confirmation'
     : 'Manuscript Submission Confirmation';
   const body = isRevision
-    ? `<p>Thank you for submitting your revised manuscript titled <strong class="highlight">"${title}"</strong>.</p><p>Your revision has been received and is now under review.</p>`
-    : `<p>Thank you for submitting your manuscript titled <strong class="highlight">"${title}"</strong>.</p><p>Your submission has been received and is now under review by our committee.</p>`;
+    ? `<p>Thank you for submitting your revised manuscript titled <strong class="highlight">"${title}"</strong>.</p><p>We have received it.</p>`
+    : `<p>Thank you for submitting your manuscript titled <strong class="highlight">"${title}"</strong>.</p><p>We have received it. The editors will read it and write to you when there is news.</p>`;
 
   const loginInfo = isRevision
     ? `<p>You can check the status of your submission by logging into your account: <a href="${loginUrl}" class="button">Login</a></p>`
-    : '<p>You will receive subsequent updates via email too</p>';
+    : '';
 
   return `
 <html>
@@ -36,7 +36,7 @@ export const submissionConfirmationTemplate = (
 
         ${loginInfo}
         
-        <p>We appreciate your contribution to the biomedical research. You will receive further communication regarding the status of your submission as soon as possible</p>
+        <p>Thank you for sending us your work.</p>
     </div>
     
     ${commonFooter}

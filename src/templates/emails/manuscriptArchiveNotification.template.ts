@@ -23,8 +23,6 @@ export const manuscriptArchiveNotificationTemplate = (
         ${isArchived ? '<p>This means it will no longer appear in your active manuscripts list, but remains accessible for record-keeping.</p>' : ''}
         ${comment ? `<p><strong>Reason:</strong> ${comment}</p>` : ''}
         <p>If you have any questions, please contact the editorial office.</p>
-        <p>Sincerely,</p>
-        <p>DRID</p>
     </div>
     
     ${commonFooter}

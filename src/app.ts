@@ -59,7 +59,14 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-app.use('/uploads', express.static(getStaticUploadsPath()));
+// The site and dashboards are on other origins and show these files
+app.use(
+  '/uploads',
+  express.static(getStaticUploadsPath(), {
+    setHeaders: (res) =>
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'),
+  })
+);
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 app.use('/api/v1', routes);

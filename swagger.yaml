@@ -1,837 +1,2615 @@
-openapi: 3.0.0
-info:
-  title: BMRGD-Biomedical Journal API
-  description: |
-    API for the BMRGD-Biomedical Journal
-    This API handles submission, review, and management of research proposals from staff and master's students.
-  version: 1.0.0
-  contact:
-    name: BMRGD-Biomedical Journal
-    email: bmrgdbiomedicaljournal@uniben.edu
-
-servers:
-  - url: 'https://api.example.org/api/v1'
-    description: Production server
-  - url: 'http://localhost:3000/api/v2'
-    description: Development server
-
-components:
-  securitySchemes:
-    BearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
-
-  schemas:
-    User:
-      type: object
-      properties:
-        _id:
-          type: string
-        name:
-          type: string
-        email:
-          type: string
-          format: email
-          description: Email address
-        alternativeEmail:
-          type: string
-          format: email
-        userType:
-          type: string
-          enum: [staff, master_student]
-        department:
-          type: string
-          description: Department ID
-        faculty:
-          type: string
-          description: Faculty ID
-        academicTitle:
-          type: string
-          description: For staff members
-        matricNumber:
-          type: string
-          description: For master students
-        programme:
-          type: string
-          description: For master students
-        phoneNumber:
-          type: string
-        proposals:
-          type: array
-          items:
-            type: string
-            description: Proposal IDs
-        createdAt:
-          type: string
-          format: date-time
-
-    Proposal:
-      type: object
-      properties:
-        _id:
-          type: string
-        submitterType:
-          type: string
-          enum: [staff, master_student]
-        projectTitle:
-          type: string
-        submitter:
-          type: string
-          description: User ID of the submitter
-        problemStatement:
-          type: string
-        objectives:
-          type: string
-        methodology:
-          type: string
-        expectedOutcomes:
-          type: string
-          description: For staff proposals
-        workPlan:
-          type: string
-          description: For staff proposals
-        estimatedBudget:
-          type: number
-        coInvestigators:
-          type: array
-          description: For staff proposals
-          items:
-            type: object
-            properties:
-              name:
-                type: string
-              department:
-                type: string
-              faculty:
-                type: string
-        cvFile:
-          type: string
-          description: URL to CV file for staff proposals
-        innovationImpact:
-          type: object
-          description: For master student proposals
-          properties:
-            novelty:
-              type: string
-            contribution:
-              type: string
-        interdisciplinaryRelevance:
-          type: string
-          description: For master student proposals
-        implementationTimeline:
-          type: string
-          description: For master student proposals
-        docFile:
-          type: string
-          description: URL to budget file for master student proposals
-        status:
-          type: string
-          enum:
-            [submitted, under_review, approved, rejected, revision_requested]
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-        reviewers:
-          type: array
-          items:
-            type: string
-            description: User IDs of reviewers
-
-    Faculty:
-      type: object
-      properties:
-        _id:
-          type: string
-        code:
-          type: string
-        title:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-
-    Department:
-      type: object
-      properties:
-        _id:
-          type: string
-        code:
-          type: string
-        title:
-          type: string
-        faculty:
-          type: string
-          description: Faculty ID
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-
-    Error:
-      type: object
-      properties:
-        status:
-          type: string
-          enum: [fail, error]
-        message:
-          type: string
-
-paths:
-  /:
-    get:
-      summary: API health check
-      responses:
-        '200':
-          description: API is running
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  message:
-                    type: string
-                    example: 'BMRGD-Biomedical Journal API is running'
-
-  /submit/staff-proposal:
-    post:
-      summary: Submit a staff research proposal
-      tags:
-        - Submission
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              required:
-                - fullName
-                - academicTitle
-                - department
-                - faculty
-                - email
-                - phoneNumber
-                - projectTitle
-                - backgroundProblem
-                - researchObjectives
-                - methodologyOverview
-                - expectedOutcomes
-                - workPlan
-                - estimatedBudget
-              properties:
-                fullName:
-                  type: string
-                academicTitle:
-                  type: string
-                department:
-                  type: string
-                faculty:
-                  type: string
-                email:
-                  type: string
-                  format: email
-                alternativeEmail:
-                  type: string
-                  format: email
-                phoneNumber:
-                  type: string
-                projectTitle:
-                  type: string
-                backgroundProblem:
-                  type: string
-                researchObjectives:
-                  type: string
-                methodologyOverview:
-                  type: string
-                expectedOutcomes:
-                  type: string
-                workPlan:
-                  type: string
-                estimatedBudget:
-                  type: number
-                coInvestigators:
-                  type: array
-                  items:
-                    type: object
-                    properties:
-                      name:
-                        type: string
-                      department:
-                        type: string
-                      faculty:
-                        type: string
-                cvFile:
-                  type: string
-                  format: binary
-      responses:
-        '201':
-          description: Staff proposal submitted successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  message:
-                    type: string
-                  data:
-                    type: object
-                    properties:
-                      proposalId:
-                        type: string
-        '400':
-          description: Invalid input data
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '429':
-          description: Rate limit exceeded
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /submit/master-proposal:
-    post:
-      summary: Submit a master's student research proposal
-      tags:
-        - Submission
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              required:
-                - fullName
-                - matricNumber
-                - programme
-                - department
-                - faculty
-                - email
-                - phoneNumber
-                - projectTitle
-                - problemStatement
-                - objectivesOutcomes
-                - researchApproach
-                - innovationNovelty
-                - innovationContribution
-                - interdisciplinaryRelevance
-                - implementationPlan
-                - estimatedBudget
-              properties:
-                fullName:
-                  type: string
-                matricNumber:
-                  type: string
-                programme:
-                  type: string
-                department:
-                  type: string
-                faculty:
-                  type: string
-                email:
-                  type: string
-                  format: email
-                alternativeEmail:
-                  type: string
-                  format: email
-                phoneNumber:
-                  type: string
-                projectTitle:
-                  type: string
-                problemStatement:
-                  type: string
-                objectivesOutcomes:
-                  type: string
-                researchApproach:
-                  type: string
-                innovationNovelty:
-                  type: string
-                innovationContribution:
-                  type: string
-                interdisciplinaryRelevance:
-                  type: string
-                implementationPlan:
-                  type: string
-                estimatedBudget:
-                  type: number
-                docFile:
-                  type: string
-                  format: binary
-      responses:
-        '201':
-          description: Master student proposal submitted successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  message:
-                    type: string
-                  data:
-                    type: object
-                    properties:
-                      proposalId:
-                        type: string
-        '400':
-          description: Invalid input data
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '429':
-          description: Rate limit exceeded
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /submit/proposals/email/{email}:
-    get:
-      summary: Get proposals by user email
-      tags:
-        - Submission
-      parameters:
-        - in: path
-          name: email
-          required: true
-          schema:
-            type: string
-          description: Email address of the user
-      responses:
-        '200':
-          description: List of proposals submitted by the user
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  count:
-                    type: integer
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Proposal'
-        '404':
-          description: User not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /submit/proposal/{id}:
-    get:
-      summary: Get proposal by ID
-      tags:
-        - Submission
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-          description: Proposal ID
-      responses:
-        '200':
-          description: Proposal details
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  data:
-                    $ref: '#/components/schemas/Proposal'
-        '404':
-          description: Proposal not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /admin/proposals/{id}/status:
-    put:
-      summary: Update proposal status
-      tags:
-        - Admin
-      security:
-        - BearerAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-          description: Proposal ID
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - status
-              properties:
-                status:
-                  type: string
-                  enum: [under_review, approved, rejected, revision_requested]
-                comment:
-                  type: string
-      responses:
-        '200':
-          description: Proposal status updated successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  message:
-                    type: string
-                  data:
-                    type: object
-                    properties:
-                      proposalId:
-                        type: string
-                      status:
-                        type: string
-        '400':
-          description: Invalid status value
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: Proposal not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '429':
-          description: Rate limit exceeded
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /admin/proposals/{id}/reviewers:
-    post:
-      summary: Assign reviewers to a proposal
-      tags:
-        - Admin
-      security:
-        - BearerAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-          description: Proposal ID
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - reviewerIds
-              properties:
-                reviewerIds:
-                  type: array
-                  items:
-                    type: string
-      responses:
-        '200':
-          description: Reviewers assigned successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  message:
-                    type: string
-                  data:
-                    type: object
-                    properties:
-                      proposalId:
-                        type: string
-                      reviewers:
-                        type: array
-                        items:
-                          type: string
-        '400':
-          description: Invalid reviewer IDs
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: Proposal not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '429':
-          description: Rate limit exceeded
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /admin/proposals/statistics:
-    get:
-      summary: Get proposal statistics
-      tags:
-        - Admin
-      security:
-        - BearerAuth: []
-      responses:
-        '200':
-          description: Proposal statistics
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  data:
-                    type: object
-                    properties:
-                      total:
-                        type: integer
-                      byType:
-                        type: object
-                        properties:
-                          faculty:
-                            type: integer
-                          student:
-                            type: integer
-                      byStatus:
-                        type: object
-                        additionalProperties:
-                          type: integer
-        '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '429':
-          description: Rate limit exceeded
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /faculties:
-    get:
-      summary: Get all faculties
-      tags:
-        - Faculties
-      responses:
-        '200':
-          description: List of all faculties
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Faculty'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /faculties/{code}:
-    get:
-      summary: Get faculty by code
-      tags:
-        - Faculties
-      parameters:
-        - in: path
-          name: code
-          required: true
-          schema:
-            type: string
-          description: Faculty code
-      responses:
-        '200':
-          description: Faculty details
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Faculty'
-        '404':
-          description: Faculty not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /faculties/id/{id}:
-    get:
-      summary: Get faculty by ID
-      tags:
-        - Faculties
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-          description: Faculty ID
-      responses:
-        '200':
-          description: Faculty details
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Faculty'
-        '400':
-          description: Invalid faculty ID format
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: Faculty not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /departments:
-    get:
-      summary: Get all departments
-      tags:
-        - Departments
-      responses:
-        '200':
-          description: List of all departments
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Department'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /departments/{code}:
-    get:
-      summary: Get department by code
-      tags:
-        - Departments
-      parameters:
-        - in: path
-          name: code
-          required: true
-          schema:
-            type: string
-          description: Department code
-      responses:
-        '200':
-          description: Department details
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Department'
-        '404':
-          description: Department not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /departments/by-faculty/{facultyId}:
-    get:
-      summary: Get departments by faculty
-      tags:
-        - Departments
-      parameters:
-        - in: path
-          name: facultyId
-          required: true
-          schema:
-            type: string
-          description: Faculty ID
-      responses:
-        '200':
-          description: List of departments for the specified faculty
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Department'
-        '404':
-          description: No departments found for this faculty
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+"openapi": "3.0.0"
+"info":
+  "title": "BMRGD-Biomedical Journal API"
+  "version": "1.0.0"
+  "description": "Every route under /api/v1. Responses are { success, message?, data? }. A rate limit answers 429."
+  "contact":
+    "name": "BMRGD-Biomedical Journal"
+    "email": "bmrgdbiomedicaljournal@uniben.edu"
+"servers":
+  - "url": "https://api.example.org/api/v1"
+    "description": "Production (placeholder)"
+  - "url": "http://localhost:3000/api/v1"
+    "description": "Development"
+"components":
+  "securitySchemes":
+    "BearerAuth":
+      "type": "http"
+      "scheme": "bearer"
+      "bearerFormat": "JWT"
+"paths":
+  "/auth/admin-login":
+    "post":
+      "tags":
+        - "auth"
+      "summary": "Admin login"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "required":
+                - "email"
+                - "password"
+              "properties":
+                "email":
+                  "type": "string"
+                "password":
+                  "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/auth/author-login":
+    "post":
+      "tags":
+        - "auth"
+      "summary": "Author login"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "required":
+                - "email"
+                - "password"
+              "properties":
+                "email":
+                  "type": "string"
+                "password":
+                  "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/auth/reviewer-login":
+    "post":
+      "tags":
+        - "auth"
+      "summary": "Reviewer login"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "required":
+                - "email"
+                - "password"
+              "properties":
+                "email":
+                  "type": "string"
+                "password":
+                  "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/auth/refresh-token":
+    "post":
+      "tags":
+        - "auth"
+      "summary": "Refresh token"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/auth/logout":
+    "post":
+      "tags":
+        - "auth"
+      "summary": "Logout"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/auth/forgot-password":
+    "post":
+      "tags":
+        - "auth"
+      "summary": "Forgot"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "required":
+                - "email"
+              "properties":
+                "email":
+                  "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/auth/reset-password/{token}":
+    "get":
+      "tags":
+        - "auth"
+      "summary": "Check"
+      "parameters":
+        - "name": "token"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/auth/reset-password":
+    "post":
+      "tags":
+        - "auth"
+      "summary": "Reset"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "required":
+                - "token"
+                - "password"
+              "properties":
+                "token":
+                  "type": "string"
+                "password":
+                  "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/auth/verify-token":
+    "get":
+      "tags":
+        - "auth"
+      "summary": "Verify token"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/admin/manuscripts":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get all manuscripts"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/manuscripts/search":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Search manuscripts"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/manuscripts/{id}":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get manuscript by id"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/manuscripts/{id}/copyright-form":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Copyright form"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/manuscripts/{id}/original":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Original"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/statistics":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get manuscript statistics"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/faculties-with-manuscripts":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get faculties with manuscripts"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/faculties/data":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get faculty data"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/faculties/assign":
+    "post":
+      "tags":
+        - "admin"
+      "summary": "Assign faculty"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/manuscripts/{id}/payment":
+    "patch":
+      "tags":
+        - "admin"
+      "summary": "Update"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "required":
+                - "status"
+              "properties":
+                "status":
+                  "type": "string"
+                  "enum":
+                    - "not_due"
+                    - "due"
+                    - "paid"
+                    - "waived"
+                "note":
+                  "type": "string"
+                  "description": "Required to waive"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/manuscripts/{id}/edit":
+    "put":
+      "tags":
+        - "admin"
+      "summary": "Edit manuscript"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "requestBody":
+        "required": true
+        "content":
+          "multipart/form-data":
+            "schema":
+              "type": "object"
+              "required":
+                - "file"
+              "properties":
+                "file":
+                  "type": "string"
+                  "format": "binary"
+                  "description": "Copy without names, .doc or .docx"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/manuscripts/{id}/edit-revised":
+    "put":
+      "tags":
+        - "admin"
+      "summary": "Edit revised manuscript"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "requestBody":
+        "required": true
+        "content":
+          "multipart/form-data":
+            "schema":
+              "type": "object"
+              "required":
+                - "file"
+              "properties":
+                "file":
+                  "type": "string"
+                  "format": "binary"
+                  "description": "Copy without names, .doc or .docx"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/manuscripts/{id}/archive":
+    "patch":
+      "tags":
+        - "admin"
+      "summary": "Toggle manuscript archive status"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/campaign/recipients":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get recipients"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/campaign/preview":
+    "post":
+      "tags":
+        - "admin"
+      "summary": "Preview email"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/campaign/send":
+    "post":
+      "tags":
+        - "admin"
+      "summary": "Send campaign"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/override-decision/{manuscriptId}/override":
+    "post":
+      "tags":
+        - "admin"
+      "summary": "Override status"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "manuscriptId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "required":
+                - "status"
+                - "reason"
+              "properties":
+                "status":
+                  "type": "string"
+                "reason":
+                  "type": "string"
+                "silentUpdate":
+                  "type": "boolean"
+                  "description": "Send no email"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/override-decision/{manuscriptId}/override-history":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get override history"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "manuscriptId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/author-management/authors":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get authors"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/author-management/authors/{authorId}":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get author details"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "authorId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/author-management/authors/{authorId}/send-credentials":
+    "post":
+      "tags":
+        - "admin"
+      "summary": "Send author credentials"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "authorId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/author-management/authors/{authorId}/resend-credentials":
+    "post":
+      "tags":
+        - "admin"
+      "summary": "Resend author credentials"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "authorId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/assign-review/{manuscriptId}":
+    "post":
+      "tags":
+        - "admin"
+      "summary": "Assign reviewer"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "manuscriptId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "required":
+                - "assignmentType"
+              "properties":
+                "assignmentType":
+                  "type": "string"
+                  "enum":
+                    - "automatic"
+                    - "manual"
+                "reviewerId":
+                  "type": "string"
+                "reviewerIds":
+                  "type": "array"
+                  "items":
+                    "type": "string"
+                "confirmNoNames":
+                  "type": "boolean"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/assign-review/{manuscriptId}/eligible-reviewers":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get eligible reviewers"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "manuscriptId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/assign-review/check-overdue":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Check overdue reviews"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/reassign-review/{reviewId}":
+    "put":
+      "tags":
+        - "admin"
+      "summary": "Reassign review"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "reviewId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "required":
+                - "assignmentType"
+              "properties":
+                "assignmentType":
+                  "type": "string"
+                  "enum":
+                    - "automatic"
+                    - "manual"
+                "newReviewerId":
+                  "type": "string"
+                "confirmNoNames":
+                  "type": "boolean"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/reassign-review/eligible-reviewers/{manuscriptId}":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get eligible reviewers"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "manuscriptId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/reassign-review/existing-reviewers/{manuscriptId}":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get existing reviewers"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "manuscriptId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/reassign-review/eligible-reviewers-revised/{manuscriptId}":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get eligible reviewers for revised"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "manuscriptId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/manuscript-reviews":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get all manuscript reviews"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/manuscript-reviews/statistics":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get all manuscript reviews"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/manuscript-reviews/{manuscriptId}":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get all manuscript reviews"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "manuscriptId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/manuscript-reviews/{manuscriptId}/send-review":
+    "post":
+      "tags":
+        - "admin"
+      "summary": "Send review to author"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "manuscriptId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "required":
+                - "allowRevision"
+              "properties":
+                "allowRevision":
+                  "type": "boolean"
+                "commentsForAuthor":
+                  "type": "string"
+                  "description": "Required with more than one review"
+                "reviewerIds":
+                  "type": "array"
+                  "items":
+                    "type": "string"
+                  "description": "Required with more than one review"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/decisions":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get manuscripts for decision"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/decisions/{manuscriptId}/status":
+    "put":
+      "tags":
+        - "admin"
+      "summary": "Update manuscript status"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "manuscriptId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "required":
+                - "status"
+              "properties":
+                "status":
+                  "type": "string"
+                  "enum":
+                    - "approved"
+                    - "rejected"
+                    - "minor_revision"
+                    - "major_revision"
+                "feedbackComments":
+                  "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/reviews":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get admin assignments"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/reviews/statistics":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get admin reviewer statistics"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/reviews/{id}":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get review by id"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/reviews/{id}/submit":
+    "post":
+      "tags":
+        - "admin"
+      "summary": "Submit review"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "required":
+                - "scores"
+                - "comments"
+                - "reviewDecision"
+              "properties":
+                "scores":
+                  "type": "object"
+                  "description": "originality, methodology (0-20), clarity, relevance (0-15), literature, results, contribution (0-10)"
+                "comments":
+                  "type": "object"
+                  "description": "commentsForAuthor, confidentialCommentsToEditor"
+                "reviewDecision":
+                  "type": "string"
+                  "enum":
+                    - "publishable"
+                    - "publishable_with_minor_revision"
+                    - "publishable_with_major_revision"
+                    - "not_publishable"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/reviews/{id}/save":
+    "patch":
+      "tags":
+        - "admin"
+      "summary": "Save review progress"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/{id}/with-history":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get review with history"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/admin/{id}/reconciliation-data":
+    "get":
+      "tags":
+        - "admin"
+      "summary": "Get reconciliation data"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/reviewsys/assignments":
+    "get":
+      "tags":
+        - "reviewsys"
+      "summary": "Get reviewer assignments"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as reviewer."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/reviewsys/statistics":
+    "get":
+      "tags":
+        - "reviewsys"
+      "summary": "Get reviewer statistics"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as reviewer."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/reviewsys/{id}":
+    "get":
+      "tags":
+        - "reviewsys"
+      "summary": "Get review by id"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as reviewer."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/reviewsys/{id}/submit":
+    "post":
+      "tags":
+        - "reviewsys"
+      "summary": "Submit review"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as reviewer."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "required":
+                - "scores"
+                - "comments"
+                - "reviewDecision"
+              "properties":
+                "scores":
+                  "type": "object"
+                  "description": "originality, methodology (0-20), clarity, relevance (0-15), literature, results, contribution (0-10)"
+                "comments":
+                  "type": "object"
+                  "description": "commentsForAuthor, confidentialCommentsToEditor"
+                "reviewDecision":
+                  "type": "string"
+                  "enum":
+                    - "publishable"
+                    - "publishable_with_minor_revision"
+                    - "publishable_with_major_revision"
+                    - "not_publishable"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/reviewsys/{id}/save-progress":
+    "patch":
+      "tags":
+        - "reviewsys"
+      "summary": "Save review progress"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as reviewer."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/reviewsys/{id}/with-history":
+    "get":
+      "tags":
+        - "reviewsys"
+      "summary": "Get review with history"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as reviewer."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/reviewsys/{id}/reconciliation-data":
+    "get":
+      "tags":
+        - "reviewsys"
+      "summary": "Get reconciliation data"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as reviewer."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/reviewer/invite":
+    "post":
+      "tags":
+        - "reviewer"
+      "summary": "Invite reviewer"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/reviewer/add":
+    "post":
+      "tags":
+        - "reviewer"
+      "summary": "Add reviewer profile"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/reviewer/invitations":
+    "get":
+      "tags":
+        - "reviewer"
+      "summary": "Get invitations"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/reviewer/dashboard":
+    "get":
+      "tags":
+        - "reviewer"
+      "summary": "Get reviewer dashboard"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as reviewer."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/reviewer":
+    "get":
+      "tags":
+        - "reviewer"
+      "summary": "Get all reviewers"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/reviewer/{id}":
+    "get":
+      "tags":
+        - "reviewer"
+      "summary": "Get all reviewers"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+    "delete":
+      "tags":
+        - "reviewer"
+      "summary": "Delete reviewer"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/reviewer/{id}/resend-invitation":
+    "post":
+      "tags":
+        - "reviewer"
+      "summary": "Resend invitation"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/reviewer/complete-profile/{token}":
+    "post":
+      "tags":
+        - "reviewer"
+      "summary": "Complete reviewer profile"
+      "parameters":
+        - "name": "token"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/author/invite":
+    "post":
+      "tags":
+        - "author"
+      "summary": "Invite author"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/author/add":
+    "post":
+      "tags":
+        - "author"
+      "summary": "Add author profile"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/author/invitations":
+    "get":
+      "tags":
+        - "author"
+      "summary": "Get author invitations"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/author/{id}":
+    "delete":
+      "tags":
+        - "author"
+      "summary": "Delete author"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/author/{id}/resend-invitation":
+    "post":
+      "tags":
+        - "author"
+      "summary": "Resend author invitation"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/author/complete-profile/{token}":
+    "post":
+      "tags":
+        - "author"
+      "summary": "Complete author profile"
+      "parameters":
+        - "name": "token"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/author/dashboard":
+    "get":
+      "tags":
+        - "author"
+      "summary": "Get author dashboard"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as author."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/author/manuscripts/{manuscriptId}":
+    "get":
+      "tags":
+        - "author"
+      "summary": "Get manuscript details"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as author."
+      "parameters":
+        - "name": "manuscriptId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/revise-manuscript/{id}/revise":
+    "post":
+      "tags":
+        - "revise-manuscript"
+      "summary": "Revise manuscript"
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/revise-manuscript/{id}/submit-revision":
+    "post":
+      "tags":
+        - "revise-manuscript"
+      "summary": "Submit post review revision"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as author."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "requestBody":
+        "required": true
+        "content":
+          "multipart/form-data":
+            "schema":
+              "type": "object"
+              "required":
+                - "manuscriptFile"
+              "properties":
+                "manuscriptFile":
+                  "type": "string"
+                  "format": "binary"
+                "title":
+                  "type": "string"
+                "abstract":
+                  "type": "string"
+                "keywords":
+                  "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/co-author/manuscripts/{manuscriptId}/co-authors":
+    "get":
+      "tags":
+        - "co-author"
+      "summary": "Get co authors"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as author."
+      "parameters":
+        - "name": "manuscriptId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/co-author/co-authors/{id}":
+    "put":
+      "tags":
+        - "co-author"
+      "summary": "Update co author"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as author."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/submit/manuscript":
+    "post":
+      "tags":
+        - "submit"
+      "summary": "Submit manuscript"
+      "requestBody":
+        "required": true
+        "content":
+          "multipart/form-data":
+            "schema":
+              "type": "object"
+              "required":
+                - "manuscriptFile"
+                - "copyrightForm"
+                - "articleType"
+                - "title"
+                - "abstract"
+                - "keywords"
+                - "submitter"
+              "properties":
+                "manuscriptFile":
+                  "type": "string"
+                  "format": "binary"
+                  "description": ".doc or .docx, up to 10 MB"
+                "copyrightForm":
+                  "type": "string"
+                  "format": "binary"
+                  "description": ".doc, .docx, .pdf, .jpg or .png, up to 10 MB"
+                "articleType":
+                  "type": "string"
+                  "enum":
+                    - "research_article"
+                    - "review_article"
+                    - "short_communication"
+                    - "case_report"
+                "title":
+                  "type": "string"
+                "abstract":
+                  "type": "string"
+                  "description": "250 words at most"
+                "keywords":
+                  "type": "string"
+                  "description": "JSON array of three to six"
+                "submitter":
+                  "type": "string"
+                  "description": "JSON: name, email, phoneNumber, faculty, affiliation, orcid"
+                "coAuthors":
+                  "type": "string"
+                  "description": "JSON array"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/volumes":
+    "post":
+      "tags":
+        - "publication"
+      "summary": "Create volume"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get volumes"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/volumes/{id}":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get volume by id"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+    "put":
+      "tags":
+        - "publication"
+      "summary": "Update volume"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+    "delete":
+      "tags":
+        - "publication"
+      "summary": "Delete volume"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/issues":
+    "post":
+      "tags":
+        - "publication"
+      "summary": "Create issue"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get issues"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/issues/{id}":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get issue by id"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+    "put":
+      "tags":
+        - "publication"
+      "summary": "Update issue"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+    "delete":
+      "tags":
+        - "publication"
+      "summary": "Delete issue"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/volumes/{volumeId}/issues":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get issues"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "volumeId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/services":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get services"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/publications/pending":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get manuscripts for publication"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/publications/{articleId}/publish":
+    "post":
+      "tags":
+        - "publication"
+      "summary": "Publish article"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "articleId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "requestBody":
+        "required": true
+        "content":
+          "multipart/form-data":
+            "schema":
+              "type": "object"
+              "required":
+                - "pdfFile"
+                - "volumeId"
+                - "issueId"
+              "properties":
+                "pdfFile":
+                  "type": "string"
+                  "format": "binary"
+                  "description": "Final PDF, up to 10 MB"
+                "volumeId":
+                  "type": "string"
+                "issueId":
+                  "type": "string"
+                "articleType":
+                  "type": "string"
+                  "enum":
+                    - "research_article"
+                    - "review_article"
+                    - "short_communication"
+                    - "case_report"
+                "pages[start]":
+                  "type": "string"
+                "pages[end]":
+                  "type": "string"
+                "publishDate":
+                  "type": "string"
+                "customDOI":
+                  "type": "string"
+                "doiEnabled":
+                  "type": "boolean"
+                "internetArchiveEnabled":
+                  "type": "boolean"
+                "emailNotificationEnabled":
+                  "type": "boolean"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/publications/manual":
+    "post":
+      "tags":
+        - "publication"
+      "summary": "Create and publish manual article"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "requestBody":
+        "required": true
+        "content":
+          "multipart/form-data":
+            "schema":
+              "type": "object"
+              "required":
+                - "pdfFile"
+                - "title"
+                - "abstract"
+                - "volumeId"
+                - "issueId"
+                - "authorId"
+              "properties":
+                "pdfFile":
+                  "type": "string"
+                  "format": "binary"
+                  "description": "Final PDF, up to 10 MB"
+                "volumeId":
+                  "type": "string"
+                "issueId":
+                  "type": "string"
+                "articleType":
+                  "type": "string"
+                  "enum":
+                    - "research_article"
+                    - "review_article"
+                    - "short_communication"
+                    - "case_report"
+                "pages[start]":
+                  "type": "string"
+                "pages[end]":
+                  "type": "string"
+                "publishDate":
+                  "type": "string"
+                "customDOI":
+                  "type": "string"
+                "doiEnabled":
+                  "type": "boolean"
+                "internetArchiveEnabled":
+                  "type": "boolean"
+                "emailNotificationEnabled":
+                  "type": "boolean"
+                "title":
+                  "type": "string"
+                "abstract":
+                  "type": "string"
+                "keywords":
+                  "type": "string"
+                "authorId":
+                  "type": "string"
+                "coAuthorIds":
+                  "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/failed-jobs":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get failed jobs"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/failed-jobs/statistics":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get statistics"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/failed-jobs/retry-all":
+    "post":
+      "tags":
+        - "publication"
+      "summary": "Retry all failed jobs"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/failed-jobs/resolved":
+    "delete":
+      "tags":
+        - "publication"
+      "summary": "Delete resolved jobs"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/failed-jobs/{id}":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get failed job by id"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/failed-jobs/{id}/retry":
+    "post":
+      "tags":
+        - "publication"
+      "summary": "Retry failed job"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/failed-jobs/{id}/resolve":
+    "patch":
+      "tags":
+        - "publication"
+      "summary": "Mark as resolved"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/subscribers":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get subscribers"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/subscribers/statistics":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get statistics"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/articles/search":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Search articles"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/articles":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get published articles"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/articles/{id}":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get published article by id"
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/volumes/{volumeId}/issues/{issueId}/articles":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get published articles"
+      "parameters":
+        - "name": "volumeId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+        - "name": "issueId"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/current-issue":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get current issue"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/archives":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get archives"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/public/volumes":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get volumes"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/public/volumes/{id}":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get volume by id"
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/public/issues":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get issues"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/subscribe":
+    "post":
+      "tags":
+        - "publication"
+      "summary": "Subscribe"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/unsubscribe/{token}":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Unsubscribe"
+      "parameters":
+        - "name": "token"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/articles/{id}/citation":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get citation"
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/articles/{id}/citation/download":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Download citation"
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/articles/{id}/citations":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get all citations"
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/articles/{id}/metadata":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get indexing metadata"
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/admin/articles":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get published articles"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/publication/admin/articles/{id}":
+    "patch":
+      "tags":
+        - "publication"
+      "summary": "Update manual article"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+    "delete":
+      "tags":
+        - "publication"
+      "summary": "Delete manual article"
+      "security":
+        - "BearerAuth": []
+      "description": "Signed in as admin."
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+        "401":
+          "description": "Not signed in"
+  "/contact":
+    "post":
+      "tags":
+        - "contact"
+      "summary": "Send"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "required":
+                - "topic"
+                - "name"
+                - "email"
+                - "message"
+              "properties":
+                "topic":
+                  "type": "string"
+                  "enum":
+                    - "my_paper"
+                    - "correction"
+                    - "review"
+                    - "collaboration"
+                "name":
+                  "type": "string"
+                "email":
+                  "type": "string"
+                "message":
+                  "type": "string"
+                  "description": "Up to 5,000 characters"
+                "manuscriptNumber":
+                  "type": "string"
+                  "description": "For my_paper"
+                "paperTitle":
+                  "type": "string"
+                  "description": "For correction"
+                "field":
+                  "type": "string"
+                  "description": "For review"
+                "institution":
+                  "type": "string"
+                  "description": "For review and collaboration"
+                "website":
+                  "type": "string"
+                  "description": "Hidden field. Leave empty"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/article-analytics/{id}/view":
+    "post":
+      "tags":
+        - "publication"
+      "summary": "Record view"
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/article-analytics/{id}/download":
+    "post":
+      "tags":
+        - "publication"
+      "summary": "Record download"
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/article-analytics/popular":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get popular articles"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"
+  "/publication/article-analytics/{id}/analytics":
+    "get":
+      "tags":
+        - "publication"
+      "summary": "Get article analytics"
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+      "responses":
+        "200":
+          "description": "{ success, message?, data? }"
+        "400":
+          "description": "Refused, with a message"

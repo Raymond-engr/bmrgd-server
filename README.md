@@ -21,19 +21,13 @@ When an article is published, background jobs can run via Agenda for DOI registr
 
 ## Core Features
 
-- Auth for admin, author, and reviewer roles.
-- Manuscript submission and review pipeline.
-- Publication management:
-- Volume and issue CRUD.
-- Publish approved articles.
-- Manual article upload and publishing.
-- Public journal endpoints:
-- Archives, current issue, article details, search.
-- Citation formats and metadata endpoints.
-- Analytics tracking (views/downloads/popular articles).
-- Email subscription and unsubscribe flow.
-- Failed background job tracking and retry.
-- Dynamic admin email campaign endpoints.
+- One account can hold several roles. Password reset for authors and reviewers.
+- Submission without an account, numbered `BMRGD-YYYY-NNNN`.
+- Three reviewers per paper, who never see who wrote it. The admin uploads a copy without names first.
+- A publication fee, due on acceptance, marked paid or waived by the admin before publishing.
+- Admin override of any status, with a reason kept in the history.
+- Volumes, issues, publishing, citations, analytics, email alerts, failed job retry and email campaigns.
+- A contact form that emails the editors and stores nothing.
 
 ## Tech Stack
 
@@ -71,39 +65,8 @@ npm install
 
 ### 2. Configure environment
 
-Create a `.env` file at the repository root.
-
-Required variables validated at startup:
-
-- `NODE_ENV` (`development` | `test` | `production`)
-- `PORT`
-- `MONGODB_URI`
-- `FRONTEND_URL`
-- `API_URL`
-- `LOG_LEVEL`
-- `JWT_ACCESS_SECRET`
-- `JWT_REFRESH_SECRET`
-- `SMTP_HOST`
-- `SMTP_PORT`
-- `SMTP_USER`
-- `SMTP_PASS`
-- `EMAIL_FROM`
-- `REVIEWER_EMAILS` (comma-separated)
-- `ADMIN_NAME`
-- `ADMIN_EMAIL`
-- `ADMIN_PASSWORD`
-- `SUPPORT_EMAIL`
-
-Optional integration variables used by publication services:
-
-- `CROSSREF_USERNAME`
-- `CROSSREF_PASSWORD`
-- `CROSSREF_DOI_PREFIX`
-- `CROSSREF_DEPOSITOR_NAME`
-- `CROSSREF_DEPOSITOR_EMAIL`
-- `JOURNAL_ISSN`
-- `INTERNET_ARCHIVE_ACCESS_KEY`
-- `INTERNET_ARCHIVE_SECRET_KEY`
+Copy `.env.example` to `.env` and fill it in. It lists every variable and says which are required.
+Then create the first admin with `npm run seed:admin`.
 
 ### 3. Run in development
 
@@ -130,6 +93,7 @@ npm start
 - `npm run worker`: Start Agenda worker.
 - `npm run build`: Compile TypeScript to `dist/`.
 - `npm start`: Run compiled server from `dist/index.js`.
+- `npm test`: Run `tests/` against an in-memory MongoDB. No email is sent.
 - `npm run lint`: Run ESLint.
 - `npm run lint:fix`: Run ESLint with auto-fixes.
 - `npm run clean`: Remove `dist/`.
@@ -147,6 +111,7 @@ Mounted through [src/routes/index.ts](src/routes/index.ts):
 - `/api/v1/auth/*` authentication routes.
 - `/api/v1/admin/*` admin manuscript/review/management routes.
 - `/api/v1/submit/*` manuscript submission routes.
+- `/api/v1/contact` the contact form.
 - `/api/v1/author/*`, `/api/v1/revise-manuscript/*`, `/api/v1/co-author/*` author routes.
 - `/api/v1/reviewer/*` reviewer routes.
 - `/api/v1/reviewsys/*` review system routes.
@@ -196,8 +161,10 @@ The server ensures upload folders exist at startup. Main folders under [src/uplo
 - `volume_covers/`
 - `email-attachments/`
 
+Copyright forms and the authors' original files are kept in `private-uploads/` at the repository root, which is never
+served. Keep it and `uploads/` on storage that survives a deployment, and back both up.
+
 ## Notes
 
-- Automated tests are not currently configured in `package.json`.
 - Keep the API and worker running together for complete publication workflows.
 - For DOI and preservation features, ensure external service credentials are present in `.env`.

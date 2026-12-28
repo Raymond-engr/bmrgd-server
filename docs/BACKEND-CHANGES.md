@@ -73,11 +73,11 @@ This file is about behaviour. Tick a box when it is built and tested. Paths are 
   Limit it to about five an hour per address. Nothing is stored.
 
 ## Phase 6: finish
-- [ ] Emails: a real subject for each, plain wording, the manuscript number, no promises about indexing or DOI. Escape names,
+- [x] Emails: a real subject for each, plain wording, the manuscript number, no promises about indexing or DOI. Escape names,
   titles and comments before they go into HTML.
-- [ ] `.env.example` lists every variable the code reads, and `validateEnv.ts` treats the optional services as optional.
-- [ ] `swagger.yaml` and `README.md` match the new routes.
-- [ ] A test of the whole path with an in-memory MongoDB and no real email: submit, blind copy, assign three, two in favour,
+- [x] `.env.example` lists every variable the code reads, and `validateEnv.ts` treats the optional services as optional.
+- [x] `swagger.yaml` and `README.md` match the new routes.
+- [x] A test of the whole path with an in-memory MongoDB and no real email: submit, blind copy, assign three, two in favour,
   approve, mark paid, publish with a PDF, read it publicly. Then the same paper path with an override and no reviews, password
   reset ending old sessions, and one account signing in as author and reviewer.
 - [ ] `docs/DASHBOARD-CONTRACT.md`: for each dashboard, every route, field or rule that differs from UBJH, with an example

@@ -206,10 +206,10 @@ class AssignReviewController {
         },
       }).populate<{
         reviewer: Pick<IUser, 'email' | 'name'>;
-        manuscript: Pick<IManuscript, 'title'>;
+        manuscript: Pick<IManuscript, 'title' | 'manuscriptNumber'>;
       }>([
         { path: 'reviewer', select: 'email name' },
-        { path: 'manuscript', select: 'title' },
+        { path: 'manuscript', select: 'title manuscriptNumber' },
       ]);
 
       for (const review of overdueReviews as PopulatedReview[]) {
@@ -235,7 +235,9 @@ class AssignReviewController {
                 review.reviewer.email,
                 review.reviewer.name,
                 review.manuscript.title || 'Journal Manuscript',
-                reminderType
+                reminderType,
+                (review.manuscript as { manuscriptNumber?: string })
+                  .manuscriptNumber
               );
               logger.info(
                 `Sent ${reminderType} overdue reminder to reviewer ${review.reviewer._id} for review ${review._id}`

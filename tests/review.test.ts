@@ -226,7 +226,7 @@ test('automatic assignment fills three places, same field first', async () => {
   assert.equal(more.status, 400);
 
   const assignmentMail = ctx.mail.filter(
-    (m) => m.subject === 'New Manuscript Assignment'
+    (m) => m.subject.startsWith('A paper for you to review')
   );
   assert.ok(assignmentMail.length >= 3);
   for (const m of assignmentMail) assert.doesNotMatch(m.html, /Ada Writer/);

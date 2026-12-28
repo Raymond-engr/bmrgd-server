@@ -7,5 +7,5 @@ const ENTITIES: Record<string, string> = {
 };
 
 /** For anything a person typed that goes into an email. */
-export const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/g, (c) => ENTITIES[c]);
+export const escapeHtml = (text?: string) =>
+  (text || '').replace(/[&<>"']/g, (c) => ENTITIES[c]);

@@ -13,17 +13,17 @@ export const manuscriptStatusUpdateTemplate = (
   let bodyContent = '';
 
   if (status === ManuscriptStatus.APPROVED) {
-    subjectLine = 'Congratulations! Your Manuscript Has Been Approved';
+    subjectLine = 'Your paper has been accepted';
     bodyContent = `
         <p>Dear ${name},</p>
-        <p>We are pleased to inform you that your manuscript "<strong>${manuscriptTitle}</strong>" has been approved.</p>
+        <p>We are pleased to inform you that your manuscript "<strong>${manuscriptTitle}</strong>" has been accepted.</p>
     `;
     bodyContent += `
         <p>Your manuscript will be prepared for publication in the BMRGD-Biomedical Journal.</p>
         ${feeNotice}
     `;
   } else if (status === ManuscriptStatus.REJECTED) {
-    subjectLine = 'Update on Your Manuscript Submission: Decision Made';
+    subjectLine = 'Decision on your paper';
     bodyContent = `
         <p>Dear ${name},</p>
         <p>We regret to inform you that your manuscript "<strong>${manuscriptTitle}</strong>" was not approved for publication at this time.</p>
@@ -41,10 +41,10 @@ export const manuscriptStatusUpdateTemplate = (
         <p>While it wasn't selected this time, we encourage you to consider the feedback and submit a manuscript again in the future.</p>
       `;
   } else {
-    subjectLine = 'Update on your Manuscript Submission';
+    subjectLine = 'The status of your paper has changed';
     bodyContent = `
         <p>Dear ${name},</p>
-        <p>This is an update regarding your manuscript "<strong>${manuscriptTitle}</strong>". Its current status is: <strong>${status}</strong>.</p>
+        <p>This is an update regarding your manuscript "<strong>${manuscriptTitle}</strong>". Its current status is: <strong>${status.replace(/_/g, ' ')}</strong>.</p>
     `;
   }
 

@@ -33,7 +33,8 @@ export const assignReview = async (
     await emailService.sendReviewAssignmentEmail(
       reviewer.email,
       manuscript.title,
-      dueDate
+      dueDate,
+      manuscript.manuscriptNumber
     );
   } catch (error) {
     logger.error('Failed to send review assignment email:', error);

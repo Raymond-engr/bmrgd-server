@@ -1,4 +1,5 @@
 /* eslint-disable max-lines */
+import { escapeHtml } from '../utils/escapeHtml';
 import { publicationFee } from '../templates/emails/publicationFee';
 import { contactMessageTemplate } from '../templates/emails/contactMessage.template';
 import { passwordResetTemplate } from '../templates/emails/passwordReset.template';
@@ -93,17 +94,13 @@ class EmailService {
     }
   }
 
-  private getManuscriptStatusUpdateSubject(
-    status: ManuscriptStatus,
-    manuscriptTitle: string
-  ): string {
+  private getManuscriptStatusUpdateSubject(status: ManuscriptStatus): string {
     if (status === ManuscriptStatus.APPROVED) {
-      return `Congratulations! Your Manuscript "${manuscriptTitle}" Has Been Accepted`;
+      return 'Your paper has been accepted';
     } else if (status === ManuscriptStatus.REJECTED) {
-      return `Update on Your Manuscript Submission: Decision Made for "${manuscriptTitle}"`;
-    } else {
-      return `Update on your Manuscript Submission: ${manuscriptTitle}`;
+      return 'Decision on your paper';
     }
+    return 'The status of your paper has changed';
   }
 
   async sendSubmissionConfirmationEmail(
@@ -113,9 +110,11 @@ class EmailService {
     isRevision = false,
     manuscriptNumber?: string
   ): Promise<void> {
+    const safeName = escapeHtml(name);
+    const safeTitle = escapeHtml(manuscriptTitle);
     const subject = isRevision
-      ? 'Confirmation of Manuscript Revision'
-      : 'Confirmation of Manuscript Submission';
+      ? 'We have received your revised paper'
+      : 'We have received your paper';
     const loginUrl = `${this.frontendUrl}/author/login`;
 
     try {
@@ -125,8 +124,8 @@ class EmailService {
         subject: numberedSubject(subject, manuscriptNumber),
         html: numberedBody(
           submissionConfirmationTemplate(
-            name,
-            manuscriptTitle,
+            safeName,
+            safeTitle,
             loginUrl,
             isRevision
           ),
@@ -152,6 +151,9 @@ class EmailService {
     manuscriptNumber?: string,
     paymentStatus?: string
   ): Promise<void> {
+    const safeName = escapeHtml(name);
+    const safeTitle = escapeHtml(projectTitle);
+    const safeComments = escapeHtml(feedbackComments);
     // No fee is asked for when it is already settled
     const fee =
       status === ManuscriptStatus.APPROVED &&
@@ -164,16 +166,16 @@ class EmailService {
         replyTo: fee ? process.env.SUPPORT_EMAIL : undefined,
         to: to,
         subject: numberedSubject(
-          this.getManuscriptStatusUpdateSubject(status, projectTitle),
+          this.getManuscriptStatusUpdateSubject(status),
           manuscriptNumber
         ),
         html: numberedBody(
           manuscriptStatusUpdateTemplate(
-            name,
-            projectTitle,
+            safeName,
+            safeTitle,
             status,
             undefined,
-            feedbackComments,
+            safeComments,
             fee ? publicationFee(manuscriptNumber) : ''
           ),
           manuscriptNumber
@@ -217,19 +219,20 @@ class EmailService {
   async sendReviewAssignmentEmail(
     email: string,
     manuscriptTitle: string,
-    dueDate: Date
+    dueDate: Date,
+    manuscriptNumber?: string
   ): Promise<void> {
+    const safeTitle = escapeHtml(manuscriptTitle);
     const reviewUrl = `${this.frontendUrl}/reviewer/assignments`;
 
     try {
       await this.transporter.sendMail({
         from: this.emailFrom,
         to: email,
-        subject: 'New Manuscript Assignment',
-        html: reviewAssignmentTemplate(
-          manuscriptTitle,
-          reviewUrl,
-          dueDate
+        subject: numberedSubject('A paper for you to review', manuscriptNumber),
+        html: numberedBody(
+          reviewAssignmentTemplate(safeTitle, reviewUrl, dueDate),
+          manuscriptNumber
         ),
       });
       logger.info(`Review assignment email sent to reviewer: ${email}`);
@@ -245,20 +248,21 @@ class EmailService {
     email: string,
     reviewerName: string,
     manuscriptTitle: string,
-    reminderType: '3_WEEKS' | '4_WEEKS' | '5_WEEKS'
+    reminderType: '3_WEEKS' | '4_WEEKS' | '5_WEEKS',
+    manuscriptNumber?: string
   ): Promise<void> {
+    const safeName = escapeHtml(reviewerName);
+    const safeTitle = escapeHtml(manuscriptTitle);
     const reviewUrl = `${this.frontendUrl}/reviewer/dashboard`;
 
     try {
       await this.transporter.sendMail({
         from: this.emailFrom,
         to: email,
-        subject: 'OVERDUE: Manuscript Review',
-        html: overdueReviewTemplate(
-          reviewerName,
-          manuscriptTitle,
-          reviewUrl,
-          reminderType
+        subject: numberedSubject('Your review is overdue', manuscriptNumber),
+        html: numberedBody(
+          overdueReviewTemplate(safeName, safeTitle, reviewUrl, reminderType),
+          manuscriptNumber
         ),
       });
       logger.info(`Overdue review notification sent to: ${email}`);
@@ -297,14 +301,17 @@ class EmailService {
     name: string,
     password: string
   ): Promise<void> {
+    const safeName = escapeHtml(name);
+    const safeEmail = escapeHtml(email);
+    const safePassword = escapeHtml(password);
     const loginUrl = `${this.frontendUrl}/reviewer/login`;
 
     try {
       await this.transporter.sendMail({
         from: this.emailFrom,
         to: email,
-        subject: 'Your BMRGD Reviewer Account Credentials',
-        html: reviewerCredentialsTemplate(name, email, password, loginUrl),
+        subject: 'Your reviewer sign-in details',
+        html: reviewerCredentialsTemplate(safeName, safeEmail, safePassword, loginUrl),
       });
       logger.info(`Reviewer credentials email sent to: ${email}`);
     } catch (error) {
@@ -329,13 +336,14 @@ class EmailService {
     name: string,
     role: string
   ): Promise<void> {
+    const safeName = escapeHtml(name);
     try {
       await this.transporter.sendMail({
         from: this.emailFrom,
         to: email,
         subject: 'Sign in to BMRGD-Biomedical Journal',
         html: signInLinkTemplate(
-          name,
+          safeName,
           role,
           `${this.frontendUrl}/${role}/login`,
           `${this.frontendUrl}/forgot-password`
@@ -374,14 +382,17 @@ class EmailService {
     name: string,
     password: string
   ): Promise<void> {
+    const safeName = escapeHtml(name);
+    const safeEmail = escapeHtml(email);
+    const safePassword = escapeHtml(password);
     const loginUrl = `${this.frontendUrl}/author/login`;
 
     try {
       await this.transporter.sendMail({
         from: this.emailFrom,
         to: email,
-        subject: 'Your BMRGD Author Account Credentials',
-        html: authorCredentialsTemplate(name, email, password, loginUrl),
+        subject: 'Your author sign-in details',
+        html: authorCredentialsTemplate(safeName, safeEmail, safePassword, loginUrl),
       });
       logger.info(`Author credentials email sent to: ${email}`);
     } catch (error) {
@@ -398,6 +409,8 @@ class EmailService {
     manuscriptTitle: string,
     dueDate: Date
   ): Promise<void> {
+    const safeName = escapeHtml(reviewerName);
+    const safeTitle = escapeHtml(manuscriptTitle);
     const reviewUrl = `${this.frontendUrl}/reviewer/dashboard`;
 
     try {
@@ -406,8 +419,8 @@ class EmailService {
         to: email,
         subject: 'Reconciliation Review Assignment',
         html: reconciliationAssignmentTemplate(
-          reviewerName,
-          manuscriptTitle,
+          safeName,
+          safeTitle,
           reviewUrl,
           dueDate
         ),
@@ -429,7 +442,7 @@ class EmailService {
       await this.transporter.sendMail({
         from: this.emailFrom,
         to: email,
-        subject: 'Welcome to BMRGD Email Alerts',
+        subject: 'You will now get new-paper alerts',
         html: subscriptionConfirmationTemplate(email, unsubscribeToken),
       });
       logger.info(`Subscription confirmation email sent to: ${email}`);
@@ -449,14 +462,16 @@ class EmailService {
     articleId: string,
     unsubscribeToken: string
   ): Promise<void> {
+    const safeTitle = escapeHtml(articleTitle);
+    const safeAuthor = escapeHtml(authorName);
     try {
       await this.transporter.sendMail({
         from: this.emailFrom,
         to: email,
-        subject: `New Article Published: ${articleTitle}`,
+        subject: `New paper: ${articleTitle}`,
         html: newArticleNotificationTemplate(
-          articleTitle,
-          authorName,
+          safeTitle,
+          safeAuthor,
           articleId,
           unsubscribeToken
         ),
@@ -479,9 +494,12 @@ class EmailService {
     reason?: string,
     manuscriptNumber?: string
   ): Promise<void> {
+    const safeName = escapeHtml(name);
+    const safeTitle = escapeHtml(manuscriptTitle);
+    const safeReason = escapeHtml(reason);
     const subject = isArchived
-      ? `Your Manuscript "${manuscriptTitle}" Has Been Archived`
-      : `Your Manuscript "${manuscriptTitle}" Has Been Unarchived`;
+      ? 'Your paper has been archived'
+      : 'Your paper has been restored';
 
     try {
       await this.transporter.sendMail({
@@ -490,10 +508,10 @@ class EmailService {
         subject: numberedSubject(subject, manuscriptNumber),
         html: numberedBody(
           manuscriptArchiveNotificationTemplate(
-            name,
-            manuscriptTitle,
+            safeName,
+            safeTitle,
             isArchived,
-            reason
+            safeReason
           ),
           manuscriptNumber
         ),
@@ -554,19 +572,21 @@ class EmailService {
     allowRevision: boolean,
     manuscriptNumber?: string
   ): Promise<void> {
+    const safeName = escapeHtml(name);
+    const safeTitle = escapeHtml(manuscriptTitle);
     const loginUrl = `${this.frontendUrl}/author/login`;
     try {
       await this.transporter.sendMail({
         from: this.emailFrom,
         to,
         subject: numberedSubject(
-          `Review Available for "${manuscriptTitle}"`,
+          'Reviewers\' comments on your paper',
           manuscriptNumber
         ),
         html: numberedBody(
           reviewCommunicatedTemplate(
-            name,
-            manuscriptTitle,
+            safeName,
+            safeTitle,
             loginUrl,
             allowRevision
           ),

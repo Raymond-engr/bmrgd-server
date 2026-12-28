@@ -28,7 +28,7 @@ export const validateRequest = <T extends RequestValidationSchema>(schema: T) =>
       next();
     } catch (error) {
       if (error instanceof ZodError) {
-        const errors = error.errors.map((err) => ({
+        const errors = error.issues.map((err) => ({
           path: err.path.join('.'),
           message: err.message,
         }));

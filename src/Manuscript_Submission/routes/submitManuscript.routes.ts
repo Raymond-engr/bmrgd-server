@@ -58,7 +58,7 @@ const submitManuscriptSchema = z.object({
         'short_communication',
         'case_report',
       ],
-      { errorMap: () => ({ message: 'Choose the type of paper' }) }
+      { error: 'Choose the type of paper' }
     ),
     title: z.string().trim().min(10, 'Title must be at least 10 characters'),
     abstract: z

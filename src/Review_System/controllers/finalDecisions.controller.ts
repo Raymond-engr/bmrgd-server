@@ -4,6 +4,10 @@ import Manuscript, {
   ReviewDecision,
 } from '../../Manuscript_Submission/models/manuscript.model';
 import Review, { ReviewStatus, ReviewType } from '../models/review.model';
+import {
+  reviewsCompleteExpr,
+  tallyReviews,
+} from '../services/reviewRules';
 import createArticleFromManuscript from '../../Articles/services/articleFromManuscript';
 import {
   NotFoundError,
@@ -65,53 +69,10 @@ class DecisionsController {
                   },
                 },
               },
-              // Manuscripts with 2 completed human reviews (no discrepancy)
+              // Every assigned review is in
               {
                 status: ManuscriptStatus.UNDER_REVIEW,
-                $and: [
-                  { 'reviews.1': { $exists: true } }, // Ensures at least 2 reviews
-                  {
-                    $expr: {
-                      $let: {
-                        vars: {
-                          humanReviews: {
-                            $filter: {
-                              input: '$reviews',
-                              as: 'review',
-                              cond: {
-                                $and: [
-                                  { $eq: ['$$review.reviewType', 'human'] },
-                                  { $eq: ['$$review.status', 'completed'] },
-                                ],
-                              },
-                            },
-                          },
-                        },
-                        in: {
-                          $and: [
-                            { $eq: [{ $size: '$$humanReviews' }, 2] }, // Exactly 2 completed human reviews
-                            {
-                              $eq: [
-                                {
-                                  $arrayElemAt: [
-                                    '$$humanReviews.reviewDecision',
-                                    0,
-                                  ],
-                                },
-                                {
-                                  $arrayElemAt: [
-                                    '$$humanReviews.reviewDecision',
-                                    1,
-                                  ],
-                                },
-                              ],
-                            },
-                          ],
-                        },
-                      },
-                    },
-                  },
-                ],
+                $expr: reviewsCompleteExpr,
               },
             ],
           },
@@ -122,7 +83,10 @@ class DecisionsController {
       res.status(200).json({
         success: true,
         count: manuscripts.length,
-        data: manuscripts,
+        data: manuscripts.map((m) => ({
+          ...m,
+          tally: tallyReviews(m.reviews, m),
+        })),
       });
     }
   );

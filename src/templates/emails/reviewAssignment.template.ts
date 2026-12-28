@@ -2,7 +2,6 @@ import { commonStyles, commonFooter } from './styles';
 
 export const reviewAssignmentTemplate = (
   manuscriptTitle: string,
-  authorName: string,
   reviewUrl: string,
   dueDate: Date
 ): string => `

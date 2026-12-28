@@ -6,7 +6,12 @@ import asyncHandler from '../../utils/asyncHandler';
 import logger from '../../utils/logger';
 import emailService from '../../services/email.service';
 import { NotFoundError, BadRequestError } from '../../utils/customErrors';
-import { getEligibleFaculties } from '../../utils/facultyClusters';
+import {
+  assertCanAssign,
+  assertNoNames,
+  listCandidates,
+  pickReviewers,
+} from '../services/reviewerMatching';
 import mongoose from 'mongoose';
 
 interface EligibleReviewer {
@@ -32,12 +37,16 @@ class ReassignReviewController {
       req: Request<
         { reviewId: string },
         {},
-        { assignmentType: 'automatic' | 'manual'; newReviewerId?: string }
+        {
+          assignmentType: 'automatic' | 'manual';
+          newReviewerId?: string;
+          confirmNoNames?: boolean;
+        }
       >,
       res: Response
     ) => {
       const { reviewId } = req.params;
-      const { assignmentType, newReviewerId } = req.body;
+      const { assignmentType, newReviewerId, confirmNoNames } = req.body;
 
       const review = await Review.findById(reviewId).populate('manuscript');
       if (!review) {
@@ -57,15 +66,6 @@ class ReassignReviewController {
       const oldReviewerId = review.reviewer;
       let newReviewer: IUser | null = null;
 
-      // Remove manuscript from old reviewer's assignedReviews
-      const oldReviewer = await User.findById(oldReviewerId);
-      if (oldReviewer && oldReviewer.assignedReviews) {
-        oldReviewer.assignedReviews = oldReviewer.assignedReviews.filter(
-          (id) => !id.equals(manuscript._id)
-        );
-        await oldReviewer.save();
-      }
-
       if (assignmentType === 'manual') {
         if (!newReviewerId) {
           throw new BadRequestError(
@@ -82,33 +82,29 @@ class ReassignReviewController {
             'The new reviewer cannot be the same as the old reviewer.'
           );
         }
-      } else {
-        // Automatic
-        const existingReviewerIds = (
-          await Review.find({ manuscript: manuscript._id })
-        ).map((r) => r.reviewer);
-
-        const submitter = await User.findById(manuscript.submitter);
-        if (!submitter) {
-          throw new NotFoundError('Submitter not found');
-        }
-        const eligibleFaculties = getEligibleFaculties(
-          submitter.assignedFaculty as string
+        const others = await Review.find({ manuscript: manuscript._id });
+        assertCanAssign(
+          manuscript,
+          newReviewer,
+          others.map((r) => r.reviewer)
         );
-
-        const eligibleReviewers = await User.find({
-          roles: UserRole.REVIEWER,
-          isActive: true,
-          assignedFaculty: { $in: eligibleFaculties },
-          _id: { $nin: existingReviewerIds },
-        }).sort({ 'reviews.length': 1 }); // simple workload sort
-
-        if (eligibleReviewers.length === 0) {
+      } else {
+        [newReviewer = null] = await pickReviewers(manuscript, 1);
+        if (!newReviewer) {
           throw new NotFoundError(
             'No eligible reviewers found for automatic reassignment.'
           );
         }
-        newReviewer = eligibleReviewers[0];
+      }
+      assertNoNames(manuscript, newReviewer, confirmNoNames);
+
+      // Remove manuscript from old reviewer's assignedReviews
+      const oldReviewer = await User.findById(oldReviewerId);
+      if (oldReviewer && oldReviewer.assignedReviews) {
+        oldReviewer.assignedReviews = oldReviewer.assignedReviews.filter(
+          (id) => !id.equals(manuscript._id)
+        );
+        await oldReviewer.save();
       }
 
       if (!newReviewer) {
@@ -136,7 +132,6 @@ class ReassignReviewController {
         await emailService.sendReviewAssignmentEmail(
           newReviewer.email,
           manuscript.title,
-          newReviewer.name,
           review.dueDate
         );
       } catch (error) {
@@ -152,33 +147,16 @@ class ReassignReviewController {
 
   getEligibleReviewers = asyncHandler(async (req: Request, res: Response) => {
     const { manuscriptId } = req.params;
-    const manuscript =
-      await Manuscript.findById(manuscriptId).populate('submitter');
+    const manuscript = await Manuscript.findById(manuscriptId);
     if (!manuscript) {
       throw new NotFoundError('Manuscript not found');
     }
     if (manuscript.isArchived) {
       throw new NotFoundError('Manuscript not found or is archived');
     }
-    const submitter = manuscript.submitter as any;
-    const eligibleFaculties = getEligibleFaculties(submitter.assignedFaculty);
-    const existingReviewerIds = (
-      await Review.find({ manuscript: manuscriptId })
-    ).map((r) => r.reviewer);
-    const eligibleReviewers = await User.find({
-      roles: UserRole.REVIEWER,
-      isActive: true,
-      assignedFaculty: { $in: eligibleFaculties },
-      _id: { $nin: existingReviewerIds },
-    });
-    const adminReviewers = await User.find({
-      roles: UserRole.ADMIN,
-      isActive: true,
-      _id: { $nin: existingReviewerIds },
-    });
     res.status(200).json({
       success: true,
-      data: [...eligibleReviewers, ...adminReviewers],
+      data: await listCandidates(manuscript),
     });
   });
 
@@ -287,33 +265,9 @@ class ReassignReviewController {
         });
       } else {
         // Regular manuscript - use existing logic
-        const submitter = await User.findById(manuscript.submitter);
-        if (!submitter) {
-          throw new NotFoundError('Submitter not found');
-        }
-        const eligibleFaculties = getEligibleFaculties(
-          submitter.assignedFaculty as string
-        );
-        const existingReviewerIds = (
-          await Review.find({ manuscript: manuscriptId })
-        ).map((r) => r.reviewer);
-
-        const eligibleReviewers = await User.find({
-          roles: UserRole.REVIEWER,
-          isActive: true,
-          assignedFaculty: { $in: eligibleFaculties },
-          _id: { $nin: existingReviewerIds },
-        });
-
-        const adminReviewers = await User.find({
-          roles: UserRole.ADMIN,
-          isActive: true,
-          _id: { $nin: existingReviewerIds },
-        });
-
         res.status(200).json({
           success: true,
-          data: [...eligibleReviewers, ...adminReviewers],
+          data: await listCandidates(manuscript),
         });
       }
     }

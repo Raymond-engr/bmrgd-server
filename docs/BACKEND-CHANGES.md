@@ -43,25 +43,25 @@ This file is about behaviour. Tick a box when it is built and tested. Paths are 
 - [x] `passwordGenerator.ts` uses `Math.random`. Use `crypto`.
 
 ## Phase 4: review
-- [ ] Three reviewers. Put the number in one constant. Two is assumed in `assignReview`, `review`, `adminReview`,
+- [x] Three reviewers. Put the number in one constant. Two is assumed in `assignReview`, `review`, `adminReview`,
   `finalDecisions`, `manuscriptReviews`, `reconciliation`, `sendReview`, `admin.controller.ts` (search for `humanReviews`)
   and `review.model.ts`.
-- [ ] A paper is ready for a decision when every assigned review is in: three for a first submission, or however many were
+- [x] A paper is ready for a decision when every assigned review is in: three for a first submission, or however many were
   assigned to a revision. Return a tally `{ inFavour, against, required, recommendation }`. `not_publishable` is against,
   the other three are in favour. More than half carries it.
-- [ ] Three votes can't tie, so nothing starts a reconciliation review any more. Leave its code and fields, because the
+- [x] Three votes can't tie, so nothing starts a reconciliation review any more. Leave its code and fields, because the
   dashboards read them.
-- [ ] Assign several at once: `reviewerIds: string[]` next to today's `reviewerId`. Automatic assignment fills empty places.
-- [ ] Automatic matching: active reviewers, same field first, then others, then the lightest workload. Leave out the
+- [x] Assign several at once: `reviewerIds: string[]` next to today's `reviewerId`. Automatic assignment fills empty places.
+- [x] Automatic matching: active reviewers, same field first, then others, then the lightest workload. Leave out the
   author, co-authors, and anyone in the author's department at the same institution. Replace `getEligibleFaculties` everywhere.
-- [ ] Manual assignment lists every active reviewer and admin, with `{ sameField, sameDepartment, coAuthor }` as notes.
+- [x] Manual assignment lists every active reviewer and admin, with `{ sameField, sameDepartment, coAuthor }` as notes.
   Refuse only the author and someone already assigned.
-- [ ] Blind copy: `PUT /admin/manuscripts/:id/edit` already swaps the file. Record that it was done, and keep the first
+- [x] Blind copy: `PUT /admin/manuscripts/:id/edit` already swaps the file. Record that it was done, and keep the first
   original, since a second edit overwrites it today. Assigning a reviewer who isn't an admin needs the copy, or
   `confirmNoNames: true`.
-- [ ] Reviewer responses must not include `submitter`, `coAuthors`, `originPdfFile`, `originalFilename` or other reviewers'
+- [x] Reviewer responses must not include `submitter`, `coAuthors`, `originPdfFile`, `originalFilename` or other reviewers'
   names. `getReconciliationData` sends the whole manuscript and names. Drop the author's name from review assignment emails.
-- [ ] Override stays, and works at any status with any number of reviews. Reason required. It also skips the blind copy rule.
+- [x] Override stays, and works at any status with any number of reviews. Reason required. It also skips the blind copy rule.
 
 ## Phase 5: fee and contact
 - [ ] `payment` on the manuscript: `status` (`not_due`, `due`, `paid`, `waived`), `note`, `updatedBy`, `updatedAt`. It becomes
@@ -84,12 +84,15 @@ This file is about behaviour. Tick a box when it is built and tested. Paths are 
   response. Start it with the date, the commit and what isn't finished.
 
 ## Where things stand (28 December 2026)
-Phases 1 to 3 are built, tested and committed. Continue at phase 4. The START steps in the kit prompt are done:
+Phases 1 to 4 are built, tested and committed. Continue at phase 5. The START steps in the kit prompt are done:
 don't run `rebrand-server.mjs` again.
 
 - New-paper emails count as on whenever SMTP is set up. Raymond chose not to add a separate switch.
 - Change only the BMRGD folders. Don't touch any UBJH repository.
-- Lint is at 144 errors (it started at 168). Add none.
+- Lint is at 138 errors (it started at 168). Add none.
+- Tests run one file at a time, because they share the upload folders.
+- The rules for reviews are in `Review_System/services/`: tally, matching, blind copy check and assigning.
+- `originPdfFile` (or `originRevisedPdfFile`) being set is the record that a copy without names was uploaded.
 - `ADMIN_EMAIL` may be any valid address.
 - Not in any phase yet: the site uses `firstPageImage` and `pdfSize` on articles, and nothing provides them.
   CORS on `/uploads` for downloading from the dashboards is also unchecked.

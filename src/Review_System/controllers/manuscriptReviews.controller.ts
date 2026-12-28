@@ -4,6 +4,7 @@ import Manuscript from '../../Manuscript_Submission/models/manuscript.model';
 import { NotFoundError, BadRequestError } from '../../utils/customErrors';
 import asyncHandler from '../../utils/asyncHandler';
 import mongoose from 'mongoose';
+import { reviewsTiedExpr, tallyReviews } from '../services/reviewRules';
 import logger from '../../utils/logger';
 
 interface IManuscriptReviewsResponse {
@@ -93,57 +94,31 @@ class ManuscriptReviewsController {
                 },
               },
             },
+            // An even split, which only a revision can have
             hasDiscrepancy: {
-              $let: {
-                vars: {
-                  completedHumanReviews: {
-                    $filter: {
-                      input: '$reviews',
-                      as: 'review',
-                      cond: {
-                        $and: [
-                          { $eq: ['$$review.status', 'completed'] },
-                          { $eq: ['$$review.reviewType', 'human'] },
-                        ],
-                      },
-                    },
-                  },
-                  completedReconciliationReviews: {
-                    $filter: {
-                      input: '$reviews',
-                      as: 'review',
-                      cond: {
-                        $and: [
-                          { $eq: ['$$review.status', 'completed'] },
-                          { $eq: ['$$review.reviewType', 'reconciliation'] },
-                        ],
-                      },
-                    },
-                  },
-                },
-                in: {
-                  $and: [
-                    { $gte: [{ $size: '$$completedHumanReviews' }, 2] },
+              $and: [
+                reviewsTiedExpr,
+                {
+                  $not: [
                     {
-                      $ne: [
+                      $anyElementTrue: [
                         {
-                          $arrayElemAt: [
-                            '$$completedHumanReviews.reviewDecision',
-                            0,
-                          ],
-                        },
-                        {
-                          $arrayElemAt: [
-                            '$$completedHumanReviews.reviewDecision',
-                            1,
-                          ],
+                          $map: {
+                            input: '$reviews',
+                            as: 'r',
+                            in: {
+                              $and: [
+                                { $eq: ['$$r.reviewType', 'reconciliation'] },
+                                { $eq: ['$$r.status', 'completed'] },
+                              ],
+                            },
+                          },
                         },
                       ],
                     },
-                    { $eq: [{ $size: '$$completedReconciliationReviews' }, 0] },
                   ],
                 },
-              },
+              ],
             },
           },
         },
@@ -191,6 +166,8 @@ class ManuscriptReviewsController {
             email: '$submitterDetails.email',
           },
           reviews: 1,
+          revisedFrom: 1,
+          revisedPdfFile: 1,
         },
       });
 
@@ -213,7 +190,10 @@ class ManuscriptReviewsController {
       res.status(200).json({
         success: true,
         count: manuscripts.length,
-        data: manuscripts,
+        data: manuscripts.map(({ revisedFrom, revisedPdfFile, ...m }) => ({
+          ...m,
+          tally: tallyReviews(m.reviews, { revisedFrom, revisedPdfFile }),
+        })),
         pagination: {
           page,
           limit,
@@ -241,7 +221,7 @@ class ManuscriptReviewsController {
           path: 'submitter',
           select: 'name email',
         })
-        .select('title status createdAt updatedAt');
+        .select('title status createdAt updatedAt revisedFrom revisedPdfFile');
 
       if (!manuscript) {
         throw new NotFoundError('Manuscript not found');
@@ -263,6 +243,7 @@ class ManuscriptReviewsController {
 
       const responseData = {
         manuscript,
+        tally: tallyReviews(reviews, manuscript),
         reviewSummary: {
           totalReviews: reviews.length,
           completedReviews: reviews.filter(
@@ -338,22 +319,19 @@ class ManuscriptReviewsController {
           reviewed++;
         if (manuscript.status === 'in_reconciliation') inReconciliation++;
 
-        const humanReviews = manuscript.reviews.filter(
-          (r: any) => r.reviewType === 'human' && r.status === 'completed'
-        );
-
-        const reconciliationReviews = manuscript.reviews.filter(
+        const tally = tallyReviews(manuscript.reviews, manuscript);
+        const reconciled = manuscript.reviews.some(
           (r: any) =>
             r.reviewType === 'reconciliation' && r.status === 'completed'
         );
-
-        if (humanReviews.length >= 2) {
-          if (
-            humanReviews[0].reviewDecision !== humanReviews[1].reviewDecision &&
-            reconciliationReviews.length === 0
-          ) {
-            withDiscrepancy++;
-          }
+        const votes = tally.inFavour + tally.against;
+        if (
+          !reconciled &&
+          votes > 0 &&
+          votes >= tally.required &&
+          tally.inFavour === tally.against
+        ) {
+          withDiscrepancy++;
         }
 
         totalReviews += manuscript.reviews.length;

@@ -88,3 +88,47 @@ Deleting a reviewer or author removes that role. The account goes only if it has
 ### Password reset (public site, already built)
 `POST /auth/forgot-password`, `GET /auth/reset-password/:token`, `POST /auth/reset-password`, as in API-CONTRACT.md.
 A reset ends every session: expect 401 "Please sign in again". Admin accounts are not reset this way.
+
+## Review (phase 4)
+
+### Three reviewers, and the tally
+A first submission takes three reviewers and is ready for a decision when all three reviews are in. A revision needs
+however many were assigned to it. `not_publishable` is against, the other decisions are in favour.
+
+```json
+"tally": { "inFavour": 2, "against": 1, "required": 3, "recommendation": "publishable" }
+```
+`recommendation` is `publishable`, `not_publishable`, or `null` while reviews are missing or evenly split.
+`tally` is on `GET /admin/decisions` items, and on `GET /admin/manuscript-reviews` items and detail.
+
+Nothing starts a reconciliation review now. `hasDiscrepancy` and `withDiscrepancy` mean an even split.
+
+### `POST /admin/assign-review/:manuscriptId`
+```json
+{ "assignmentType": "manual", "reviewerIds": ["..."], "confirmNoNames": false }
+```
+`reviewerId` still works. Automatic assignment fills all the empty places, and its `message` says if some stay empty.
+The response adds `data.reviewers[]`; `data.reviewer` is the first of them.
+
+### Copy without names
+A reviewer who is not an admin can only be given a paper after `PUT /admin/manuscripts/:id/edit` (or `edit-revised`)
+has uploaded a copy, or with `confirmNoNames: true`. Otherwise 400. This applies to `PUT /admin/reassign-review/:reviewId`
+too. `originPdfFile` or `originRevisedPdfFile` being set means the copy exists. Ask for confirmation in the dashboard,
+and don't send `true` by default.
+
+### Eligible reviewers
+`/admin/assign-review/:id/eligible-reviewers`, `/admin/reassign-review/eligible-reviewers/:id` and, for papers not revised
+in place, `eligible-reviewers-revised/:id` now list every active reviewer and admin except the author and those already
+assigned. Each has `sameField`, `sameDepartment` and `coAuthor` to show as notes. None of them blocks.
+
+### Revisions
+An author's revision no longer goes straight to reviewers, except admins. It shows as `under_review` with no reviewer
+until the admin uploads a copy with `PUT /admin/manuscripts/:id/edit`. That upload assigns the reviewers chosen when the
+review was sent. **The dashboard should show these as waiting for a copy.**
+
+### Reviewer dashboard
+`revisedPdfFile` is left out until the admin has uploaded the revised copy. In `reconciliation-data`, names are
+`Reviewer 1` and `Reviewer 2`, and `manuscript` carries only the fields a normal review shows.
+
+### Override
+`POST /admin/override-decision/:manuscriptId/override` now answers 400 without a `reason`.

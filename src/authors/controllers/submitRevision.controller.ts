@@ -5,11 +5,7 @@ import { Types } from 'mongoose';
 import Manuscript, {
   ManuscriptStatus,
 } from '../../Manuscript_Submission/models/manuscript.model';
-import Review, {
-  ReviewStatus,
-  ReviewType,
-} from '../../Review_System/models/review.model';
-import User from '../../model/user.model';
+import { assignRevisionReviewers } from '../../Review_System/services/assignReviews';
 import {
   NotFoundError,
   BadRequestError,
@@ -88,42 +84,8 @@ class SubmitRevisionController {
       original.supersededBy = newManuscript._id as Types.ObjectId;
       await original.save();
 
-      // Re-assign straight to the reviewer(s) chosen when the review was sent —
-      // no manual "Assign Reviewer" step needed for this path.
-      const reviewerIds = original.reviewersForRevision || [];
-      const dueDate = new Date(Date.now() + 21 * 24 * 60 * 60 * 1000);
-
-      for (const reviewerId of reviewerIds) {
-        const review = new Review({
-          manuscript: newManuscript._id,
-          reviewer: reviewerId,
-          reviewType: ReviewType.HUMAN,
-          status: ReviewStatus.IN_PROGRESS,
-          dueDate,
-        });
-        await review.save();
-
-        const reviewer = await User.findById(reviewerId);
-        if (reviewer) {
-          reviewer.assignedReviews = reviewer.assignedReviews || [];
-          reviewer.assignedReviews.push(newManuscript._id as Types.ObjectId);
-          await reviewer.save();
-
-          try {
-            await emailService.sendReviewAssignmentEmail(
-              reviewer.email,
-              newManuscript.title,
-              (original.submitter as any).name,
-              dueDate
-            );
-          } catch (error) {
-            logger.error(
-              'Failed to send revision review assignment email:',
-              error
-            );
-          }
-        }
-      }
+      // Admins who reviewed it get it now. Others wait for a copy without names.
+      await assignRevisionReviewers(newManuscript, { adminsOnly: true });
 
       try {
         await emailService.sendSubmissionConfirmationEmail(
@@ -143,7 +105,7 @@ class SubmitRevisionController {
 
       res.status(201).json({
         success: true,
-        message: 'Revision submitted successfully and sent for re-review.',
+        message: 'Revision submitted successfully.',
         data: {
           manuscriptId: (newManuscript._id as Types.ObjectId).toString(),
           manuscriptNumber: newManuscript.manuscriptNumber,

@@ -13,6 +13,11 @@ import asyncHandler from '../utils/asyncHandler';
 import logger from '../utils/logger';
 import User, { IUser } from '../model/user.model';
 import Review from '../Review_System/models/review.model';
+import { reviewsCompleteExpr } from '../Review_System/services/reviewRules';
+import {
+  assignReview,
+  assignRevisionReviewers,
+} from '../Review_System/services/assignReviews';
 import emailService from '../services/email.service';
 import {
   getFacultyDepartmentData,
@@ -116,39 +121,7 @@ class AdminController {
                   },
                 ],
               },
-              {
-                $let: {
-                  vars: {
-                    humanReviews: {
-                      $filter: {
-                        input: '$reviews',
-                        as: 'review',
-                        cond: {
-                          $and: [
-                            { $eq: ['$$review.reviewType', 'human'] },
-                            { $eq: ['$$review.status', 'completed'] },
-                          ],
-                        },
-                      },
-                    },
-                  },
-                  in: {
-                    $and: [
-                      { $eq: [{ $size: '$$humanReviews' }, 2] },
-                      {
-                        $eq: [
-                          {
-                            $arrayElemAt: ['$$humanReviews.reviewDecision', 0],
-                          },
-                          {
-                            $arrayElemAt: ['$$humanReviews.reviewDecision', 1],
-                          },
-                        ],
-                      },
-                    ],
-                  },
-                },
-              },
+              reviewsCompleteExpr,
             ],
           },
         },
@@ -433,7 +406,8 @@ class AdminController {
       }
 
       // The first upload is the author's original. Take it off the web and keep it.
-      if (!manuscript.originPdfFile) {
+      const firstCopy = !manuscript.originPdfFile;
+      if (firstCopy) {
         manuscript.originPdfName = await moveToPrivate(manuscript.pdfFile);
         manuscript.originPdfFile = manuscript.pdfFile;
         if (manuscript.originPdfName) {
@@ -446,6 +420,11 @@ class AdminController {
       manuscript.pdfFile = pdfFile;
 
       await manuscript.save();
+
+      // A revision waits for this copy before its reviewers get it
+      if (firstCopy && manuscript.revisedFrom) {
+        await assignRevisionReviewers(manuscript);
+      }
 
       logger.info(`Admin ${user.id} edited manuscript ${id}`);
 
@@ -584,7 +563,7 @@ class AdminController {
         return;
       }
 
-      const manuscript = await Manuscript.findById(id).populate('submitter');
+      const manuscript = await Manuscript.findById(id);
       if (!manuscript) {
         throw new NotFoundError('Manuscript not found');
       }
@@ -619,56 +598,11 @@ class AdminController {
           roles: 'admin',
           isActive: true,
         });
-        if (admin) {
-          const dueDate = new Date(Date.now() + 21 * 24 * 60 * 60 * 1000);
-          const review = new Review({
-            manuscript: manuscript._id,
-            reviewer: admin._id,
-            reviewType: 'human',
-            status: 'in_progress',
-            dueDate,
-          });
-          await review.save();
-
-          try {
-            await emailService.sendReviewAssignmentEmail(
-              admin.email,
-              manuscript.title,
-              (manuscript.submitter as any).name,
-              dueDate
-            );
-          } catch (error) {
-            logger.error(
-              'Failed to send admin review assignment email:',
-              error
-            );
-          }
-        }
+        if (admin) await assignReview(manuscript, admin);
       } else if (manuscript.originalReviewer) {
         // Assign to original reviewer for major revision
-        const dueDate = new Date(Date.now() + 21 * 24 * 60 * 60 * 1000);
-        const review = new Review({
-          manuscript: manuscript._id,
-          reviewer: manuscript.originalReviewer,
-          reviewType: 'human',
-          status: 'in_progress',
-          dueDate,
-        });
-        await review.save();
-
         const reviewer = await User.findById(manuscript.originalReviewer);
-        if (reviewer) {
-          try {
-            await emailService.sendReviewAssignmentEmail(
-              reviewer.email,
-              manuscript.title,
-              (manuscript.submitter as any).name,
-              dueDate
-            );
-          } catch (error) {
-            logger.error('Failed to send reviewer assignment email:', error);
-          }
-        }
+        if (reviewer) await assignReview(manuscript, reviewer);
       }
 
       logger.info(`Revised manuscript ${id} has been edited and re-assigned.`);

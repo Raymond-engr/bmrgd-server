@@ -1,11 +1,10 @@
-import { Request, Response, NextFunction } from 'express';
+import { Request, Response } from 'express';
 import Review, { ReviewStatus, ReviewType } from '../models/review.model';
 import Manuscript, {
   ManuscriptStatus,
 } from '../../Manuscript_Submission/models/manuscript.model';
 import { NotFoundError } from '../../utils/customErrors';
 import asyncHandler from '../../utils/asyncHandler';
-import reconciliationController from './reconciliation.controller';
 
 interface IReviewResponse {
   success: boolean;
@@ -76,8 +75,7 @@ class AdminReviewController {
   submitReview = asyncHandler(
     async (
       req: Request,
-      res: Response<IReviewResponse>,
-      next: NextFunction
+      res: Response<IReviewResponse>
     ): Promise<void> => {
       const user = (req as AuthenticatedRequest).user;
       const { id } = req.params;
@@ -118,23 +116,11 @@ class AdminReviewController {
         return;
       }
 
-      // Check for discrepancy if this is the second human review
-      const humanReviews = await Review.find({
-        manuscript: review.manuscript,
-        reviewType: ReviewType.HUMAN,
-        status: ReviewStatus.COMPLETED,
+      res.status(200).json({
+        success: true,
+        message: 'Review submitted successfully by admin',
+        data: review,
       });
-
-      if (humanReviews.length === 2) {
-        req.params.manuscriptId = review.manuscript.toString();
-        reconciliationController.handleDiscrepancy(req, res, next);
-      } else {
-        res.status(200).json({
-          success: true,
-          message: 'Review submitted successfully by admin',
-          data: review,
-        });
-      }
     }
   );
 

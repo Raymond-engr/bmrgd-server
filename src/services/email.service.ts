@@ -165,7 +165,6 @@ class EmailService {
   async sendReviewAssignmentEmail(
     email: string,
     manuscriptTitle: string,
-    authorName: string,
     dueDate: Date
   ): Promise<void> {
     const reviewUrl = `${this.frontendUrl}/reviewer/assignments`;
@@ -177,7 +176,6 @@ class EmailService {
         subject: 'New Manuscript Assignment',
         html: reviewAssignmentTemplate(
           manuscriptTitle,
-          authorName,
           reviewUrl,
           dueDate
         ),

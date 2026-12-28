@@ -1,11 +1,10 @@
-import { Request, Response, NextFunction } from 'express';
+import { Request, Response } from 'express';
 import Review, { ReviewStatus, ReviewType } from '../models/review.model';
 import Manuscript, {
   ManuscriptStatus,
 } from '../../Manuscript_Submission/models/manuscript.model';
 import { NotFoundError, BadRequestError } from '../../utils/customErrors';
 import asyncHandler from '../../utils/asyncHandler';
-import reconciliationController from './reconciliation.controller';
 
 interface IReviewResponse {
   success: boolean;
@@ -20,6 +19,21 @@ interface AuthenticatedRequest extends Request {
     role: string;
   };
 }
+
+// All a reviewer may see of a paper. Nothing here names the author.
+const MANUSCRIPT_FIELDS =
+  'title abstract keywords pdfFile revisedPdfFile originRevisedPdfFile revisionType revisedFrom';
+
+/** An author's revised file waits for the admin's copy without names. */
+const forReviewer = (review: { toJSON(): any }) => {
+  const data = review.toJSON();
+  const { manuscript } = data;
+  if (manuscript) {
+    if (!manuscript.originRevisedPdfFile) delete manuscript.revisedPdfFile;
+    delete manuscript.originRevisedPdfFile;
+  }
+  return data;
+};
 
 class ReviewController {
   getReviewerAssignments = asyncHandler(
@@ -53,8 +67,7 @@ class ReviewController {
         reviewer: reviewerId,
       }).populate({
         path: 'manuscript',
-        select:
-          'title abstract keywords pdfFile revisedPdfFile revisionType revisedFrom',
+        select: MANUSCRIPT_FIELDS,
       });
 
       if (!review) {
@@ -63,7 +76,7 @@ class ReviewController {
 
       res.status(200).json({
         success: true,
-        data: review,
+        data: forReviewer(review),
       });
     }
   );
@@ -71,8 +84,7 @@ class ReviewController {
   submitReview = asyncHandler(
     async (
       req: Request,
-      res: Response<IReviewResponse>,
-      next: NextFunction
+      res: Response<IReviewResponse>
     ): Promise<void> => {
       const user = (req as AuthenticatedRequest).user;
       const { id } = req.params;
@@ -118,23 +130,11 @@ class ReviewController {
         return;
       }
 
-      // Check for discrepancy if this is the second human review
-      const humanReviews = await Review.find({
-        manuscript: review.manuscript,
-        reviewType: ReviewType.HUMAN,
-        status: ReviewStatus.COMPLETED,
+      res.status(200).json({
+        success: true,
+        message: 'Review submitted successfully',
+        data: review,
       });
-
-      if (humanReviews.length === 2) {
-        req.params.manuscriptId = review.manuscript.toString();
-        await reconciliationController.handleDiscrepancy(req, res, next);
-      } else {
-        res.status(200).json({
-          success: true,
-          message: 'Review submitted successfully',
-          data: review,
-        });
-      }
     }
   );
 
@@ -188,8 +188,7 @@ class ReviewController {
         reviewer: reviewerId,
       }).populate({
         path: 'manuscript',
-        select:
-          'title abstract keywords pdfFile revisedPdfFile revisionType revisedFrom',
+        select: MANUSCRIPT_FIELDS,
       });
 
       if (!review) {
@@ -226,7 +225,7 @@ class ReviewController {
       res.status(200).json({
         success: true,
         data: {
-          review,
+          review: forReviewer(review),
           previousReview,
           isRevised,
           revisionType: manuscript.revisionType,
@@ -245,7 +244,7 @@ class ReviewController {
         _id: id,
         reviewer: reviewerId,
         reviewType: ReviewType.RECONCILIATION,
-      }).populate('manuscript');
+      }).populate({ path: 'manuscript', select: MANUSCRIPT_FIELDS });
 
       if (!review) {
         throw new NotFoundError('Reconciliation review not found');
@@ -262,8 +261,7 @@ class ReviewController {
         reviewType: ReviewType.HUMAN,
         status: ReviewStatus.COMPLETED,
       })
-        .populate('reviewer', 'name')
-        .select('reviewDecision totalScore createdAt reviewer');
+        .select('reviewDecision totalScore createdAt');
 
       if (conflictingReviews.length < 2) {
         throw new Error('Conflicting reviews not found');
@@ -274,16 +272,16 @@ class ReviewController {
       res.status(200).json({
         success: true,
         data: {
-          review,
+          review: forReviewer(review),
           conflictingReviews: [
             {
-              reviewerName: (review1.reviewer as any).name,
+              reviewerName: 'Reviewer 1',
               reviewDecision: review1.reviewDecision,
               totalScore: review1.totalScore,
               completedAt: review1.createdAt,
             },
             {
-              reviewerName: (review2.reviewer as any).name,
+              reviewerName: 'Reviewer 2',
               reviewDecision: review2.reviewDecision,
               totalScore: review2.totalScore,
               completedAt: review2.createdAt,

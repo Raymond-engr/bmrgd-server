@@ -3,7 +3,11 @@ import Manuscript, {
   ManuscriptStatus,
 } from '../Manuscript_Submission/models/manuscript.model';
 import createArticleFromManuscript from '../Articles/services/articleFromManuscript';
-import { NotFoundError, UnauthorizedError } from '../utils/customErrors';
+import {
+  BadRequestError,
+  NotFoundError,
+  UnauthorizedError,
+} from '../utils/customErrors';
 import asyncHandler from '../utils/asyncHandler';
 import logger from '../utils/logger';
 import emailService from '../services/email.service';
@@ -40,6 +44,10 @@ class OverrideDecisionController {
       const { manuscriptId } = req.params;
       const { status, reason, silentUpdate } =
         req.body as OverrideStatusRequest;
+
+      if (typeof reason !== 'string' || !reason.trim()) {
+        throw new BadRequestError('A reason is required.');
+      }
 
       const manuscript = await Manuscript.findById(manuscriptId).populate(
         'submitter coAuthors',

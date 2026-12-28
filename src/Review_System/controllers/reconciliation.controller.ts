@@ -4,11 +4,10 @@ import Review, { ReviewStatus, ReviewType } from '../models/review.model';
 import Manuscript, {
   ManuscriptStatus,
 } from '../../Manuscript_Submission/models/manuscript.model';
-import User, { UserRole } from '../../model/user.model';
 import { NotFoundError, BadRequestError } from '../../utils/customErrors';
 import logger from '../../utils/logger';
 import emailService from '../../services/email.service';
-import { getEligibleFaculties } from '../../utils/facultyClusters';
+import { pickReviewers } from '../services/reviewerMatching';
 import asyncHandler from '../../utils/asyncHandler';
 
 class ReconciliationController {
@@ -48,8 +47,7 @@ class ReconciliationController {
           message: 'A reconciliation review has already been assigned.',
         });
       }
-      const manuscript =
-        await Manuscript.findById(manuscriptId).populate('submitter');
+      const manuscript = await Manuscript.findById(manuscriptId);
       if (!manuscript) {
         throw new NotFoundError('Manuscript not found');
       }
@@ -60,17 +58,7 @@ class ReconciliationController {
         );
       }
 
-      const submitter = manuscript.submitter as any;
-      const eligibleFaculties = getEligibleFaculties(submitter.assignedFaculty);
-
-      const existingReviewerIds = reviews.map((r) => r.reviewer.toString());
-
-      const reconciliationReviewer = await User.findOne({
-        roles: UserRole.REVIEWER,
-        isActive: true,
-        assignedFaculty: { $in: eligibleFaculties },
-        _id: { $nin: existingReviewerIds },
-      });
+      const [reconciliationReviewer] = await pickReviewers(manuscript, 1);
 
       if (!reconciliationReviewer) {
         throw new NotFoundError('No eligible reconciliation reviewer found');

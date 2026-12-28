@@ -114,23 +114,6 @@ ReviewSchema.pre<IReview>('save', function (next) {
   next();
 });
 
-ReviewSchema.statics.checkDiscrepancy = async function (
-  manuscriptId: Types.ObjectId | string
-): Promise<boolean> {
-  const reviews = await this.find({
-    manuscript: manuscriptId,
-    reviewType: ReviewType.HUMAN,
-    status: ReviewStatus.COMPLETED,
-  });
-
-  if (reviews.length < 2) {
-    return false;
-  }
-
-  const [review1, review2] = reviews;
-  return review1.reviewDecision !== review2.reviewDecision;
-};
-
 ReviewSchema.statics.getByManuscript = function (
   manuscriptId: Types.ObjectId | string
 ) {

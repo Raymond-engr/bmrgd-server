@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import User, { UserRole, IUser } from '../../model/user.model';
+import User, { IUser } from '../../model/user.model';
 import Manuscript, {
   IManuscript,
   ManuscriptStatus,
@@ -14,19 +14,19 @@ import logger from '../../utils/logger';
 import emailService from '../../services/email.service';
 import { NotFoundError, BadRequestError } from '../../utils/customErrors';
 import { Types } from 'mongoose';
-import { getEligibleFaculties } from '../../utils/facultyClusters';
+import { REVIEWERS_PER_PAPER } from '../services/reviewRules';
+import {
+  assertCanAssign,
+  assertNoNames,
+  listCandidates,
+  pickReviewers,
+} from '../services/reviewerMatching';
+import { assignReview, reviewDueDate } from '../services/assignReviews';
 
 interface IAssignReviewResponse {
   success: boolean;
   message?: string;
   data?: any;
-}
-
-// Define interface for reviewers with aggregated counts
-interface IReviewerWithCounts extends IUser {
-  pendingReviewsCount: number;
-  discrepancyCount: number;
-  totalReviewsCount: number;
 }
 
 // Define interface for populated review
@@ -52,17 +52,20 @@ class AssignReviewController {
       req: Request<
         { manuscriptId: string },
         {},
-        { assignmentType: 'automatic' | 'manual'; reviewerId?: string }
+        {
+          assignmentType: 'automatic' | 'manual';
+          reviewerId?: string;
+          reviewerIds?: string[];
+          confirmNoNames?: boolean;
+        }
       >,
       res: Response<IAssignReviewResponse>
     ): Promise<void> => {
       const { manuscriptId } = req.params;
-      const { assignmentType, reviewerId } = req.body;
+      const { assignmentType, reviewerId, reviewerIds, confirmNoNames } =
+        req.body;
 
-      const manuscript = await Manuscript.findById(manuscriptId).populate({
-        path: 'submitter',
-        select: 'name assignedFaculty',
-      });
+      const manuscript = await Manuscript.findById(manuscriptId);
 
       if (!manuscript) {
         throw new NotFoundError('Manuscript not found');
@@ -75,172 +78,89 @@ class AssignReviewController {
       }
 
       const existingReviews = await Review.find({ manuscript: manuscriptId });
-      if (existingReviews.length >= 2) {
-        throw new BadRequestError('Manuscript already has two reviewers.');
+      const places =
+        REVIEWERS_PER_PAPER -
+        existingReviews.filter((r) => r.reviewType === ReviewType.HUMAN).length;
+      if (places <= 0) {
+        throw new BadRequestError('Manuscript already has three reviewers.');
       }
 
-      let selectedReviewer: IUser | IReviewerWithCounts | null = null;
+      let selected: IUser[];
 
       if (assignmentType === 'manual') {
-        if (!reviewerId) {
+        const ids = [
+          ...new Set(
+            [...(reviewerIds || []), reviewerId].filter(Boolean) as string[]
+          ),
+        ];
+        if (ids.length === 0) {
           throw new BadRequestError(
             'Reviewer ID is required for manual assignment.'
           );
         }
-        selectedReviewer = await User.findById(reviewerId);
-        if (!selectedReviewer) {
+        if (ids.length > places) {
+          throw new BadRequestError(
+            `Only ${places} of ${REVIEWERS_PER_PAPER} places are left.`
+          );
+        }
+        if (!ids.every((id) => Types.ObjectId.isValid(id))) {
+          throw new BadRequestError('Invalid reviewer ID format');
+        }
+        selected = await User.find({ _id: { $in: ids } });
+        if (selected.length !== ids.length) {
           throw new NotFoundError('Selected reviewer not found.');
         }
-        const selectedReviewerId: Types.ObjectId = selectedReviewer!
-          ._id as Types.ObjectId;
-        if (
-          existingReviews.some((r) => r.reviewer.equals(selectedReviewerId))
-        ) {
-          throw new BadRequestError(
-            'This reviewer is already assigned to this manuscript.'
+        // Check everyone first, so a refusal assigns no one
+        for (const reviewer of selected) {
+          assertCanAssign(
+            manuscript,
+            reviewer,
+            existingReviews.map((r) => r.reviewer)
           );
+          assertNoNames(manuscript, reviewer, confirmNoNames);
         }
       } else {
-        // Automatic assignment
-        const submitter = manuscript.submitter as any;
-        const submitterFaculty = submitter.assignedFaculty;
+        // Automatic assignment never picks an admin, so the copy is needed
+        assertNoNames(manuscript, null, confirmNoNames);
+        selected = await pickReviewers(manuscript, places);
 
-        if (!submitterFaculty) {
-          throw new BadRequestError(
-            'Cannot assign reviewers: Submitter has no assigned faculty.'
-          );
-        }
-
-        const eligibleFaculties = getEligibleFaculties(submitterFaculty);
-        if (eligibleFaculties.length === 0) {
-          throw new BadRequestError(
-            'Cannot assign reviewers: No eligible faculties found for the manuscript\'s cluster'
-          );
-        }
-
-        const existingReviewerIds = existingReviews.map((r) => r.reviewer);
-
-        const eligibleReviewers = await User.aggregate<IReviewerWithCounts>([
-          {
-            $match: {
-              assignedFaculty: { $in: eligibleFaculties },
-              roles: UserRole.REVIEWER, // No admins in automatic assignment
-              isActive: true,
-              invitationStatus: { $in: ['accepted', 'added'] },
-              _id: { $nin: existingReviewerIds },
-            },
-          },
-          {
-            $lookup: {
-              from: 'Reviews',
-              localField: '_id',
-              foreignField: 'reviewer',
-              as: 'allReviews',
-            },
-          },
-          {
-            $addFields: {
-              totalReviewsCount: { $size: '$allReviews' },
-              pendingReviewsCount: {
-                $size: {
-                  $filter: {
-                    input: '$allReviews',
-                    as: 'review',
-                    cond: { $ne: ['$$review.status', 'completed'] },
-                  },
-                },
-              },
-              discrepancyCount: {
-                $size: {
-                  $filter: {
-                    input: '$allReviews',
-                    as: 'review',
-                    cond: { $eq: ['$$review.reviewType', 'reconciliation'] },
-                  },
-                },
-              },
-            },
-          },
-          {
-            $sort: {
-              totalReviewsCount: 1,
-              pendingReviewsCount: 1,
-              discrepancyCount: 1,
-              _id: 1,
-            },
-          },
-          { $limit: 1 },
-        ]);
-
-        if (eligibleReviewers.length === 0) {
+        if (selected.length === 0) {
           // Return eligible reviewers for manual assignment
-          const allEligible =
-            await this.getEligibleReviewersForManuscript(manuscriptId);
           res.status(400).json({
             success: false,
             message:
               'Could not find an eligible reviewer automatically. Please select one manually.',
-            data: { eligibleReviewers: allEligible },
+            data: { eligibleReviewers: await listCandidates(manuscript) },
           });
           return;
         }
-        selectedReviewer = eligibleReviewers[0];
       }
 
-      if (!selectedReviewer) {
-        throw new NotFoundError('Could not select a reviewer.');
-      }
-
-      const dueDate = new Date();
-      dueDate.setDate(dueDate.getDate() + 21); // 3 weeks from now
-
-      const review = new Review({
-        manuscript: manuscriptId,
-        reviewer: selectedReviewer._id,
-        reviewType: ReviewType.HUMAN,
-        status: ReviewStatus.IN_PROGRESS,
-        dueDate,
-      });
-
-      await review.save();
-
-      // Update the reviewer's assignedReviews array
-      if (!selectedReviewer.assignedReviews) {
-        selectedReviewer.assignedReviews = [];
-      }
-      selectedReviewer.assignedReviews.push(new Types.ObjectId(manuscriptId));
-      await selectedReviewer.save();
-
-      try {
-        await emailService.sendReviewAssignmentEmail(
-          selectedReviewer.email,
-          manuscript.title || 'Journal Manuscript',
-          (manuscript.submitter as any).name,
-          dueDate
-        );
-      } catch (error) {
-        logger.error(
-          'Failed to send reviewer notification email:',
-          error instanceof Error ? error.message : 'Unknown error'
-        );
+      const dueDate = reviewDueDate();
+      for (const reviewer of selected) {
+        await assignReview(manuscript, reviewer, dueDate);
       }
 
       manuscript.status = ManuscriptStatus.UNDER_REVIEW;
       await manuscript.save();
 
+      const reviewers = selected.map((r) => ({
+        id: r._id,
+        name: r.name,
+        email: r.email,
+        phoneNumber: r.phoneNumber,
+        areaOfSpecialization: r.areaOfSpecialization,
+      }));
+      const empty = places - selected.length;
+      let message = 'Manuscript assigned to reviewer successfully';
+      if (assignmentType === 'automatic' && empty) {
+        message = `Assigned ${selected.length}. No eligible reviewer for the other ${empty}; choose manually.`;
+      }
+
       res.status(200).json({
         success: true,
-        message: 'Manuscript assigned to reviewer successfully',
-        data: {
-          reviewer: {
-            id: selectedReviewer._id,
-            name: selectedReviewer.name,
-            email: selectedReviewer.email,
-            phoneNumber: selectedReviewer.phoneNumber,
-            areaOfSpecialization: selectedReviewer.areaOfSpecialization,
-          },
-          dueDate,
-        },
+        message,
+        data: { reviewer: reviewers[0], reviewers, dueDate },
       });
     }
   );
@@ -250,52 +170,16 @@ class AssignReviewController {
       req: Request<{ manuscriptId: string }>,
       res: Response
     ): Promise<void> => {
-      const reviewers = await this.getEligibleReviewersForManuscript(
-        req.params.manuscriptId
-      );
+      const manuscript = await Manuscript.findById(req.params.manuscriptId);
+      if (!manuscript || manuscript.isArchived) {
+        throw new NotFoundError('Manuscript not found or is archived');
+      }
       res.status(200).json({
         success: true,
-        data: reviewers,
+        data: await listCandidates(manuscript),
       });
     }
   );
-
-  private async getEligibleReviewersForManuscript(
-    manuscriptId: string
-  ): Promise<IUser[]> {
-    const manuscript =
-      await Manuscript.findById(manuscriptId).populate('submitter');
-    if (!manuscript) {
-      throw new NotFoundError('Manuscript not found');
-    }
-    if (manuscript.isArchived) {
-      throw new NotFoundError('Manuscript not found or is archived');
-    }
-
-    const submitter = manuscript.submitter as any;
-    const eligibleFaculties = getEligibleFaculties(submitter.assignedFaculty);
-
-    const existingReviewerIds = (
-      await Review.find({ manuscript: manuscriptId })
-    ).map((r) => r.reviewer);
-
-    // Eligible reviewers (non-admins)
-    const eligibleReviewers = await User.find({
-      roles: UserRole.REVIEWER,
-      isActive: true,
-      assignedFaculty: { $in: eligibleFaculties },
-      _id: { $nin: existingReviewerIds },
-    }).select('name email faculty phoneNumber areaOfSpecialization');
-
-    // Admins can also be manually assigned
-    const adminReviewers = await User.find({
-      roles: UserRole.ADMIN,
-      isActive: true,
-      _id: { $nin: existingReviewerIds },
-    }).select('name email faculty phoneNumber areaOfSpecialization');
-
-    return [...eligibleReviewers, ...adminReviewers];
-  }
 
   checkOverdueReviews = asyncHandler(
     async (

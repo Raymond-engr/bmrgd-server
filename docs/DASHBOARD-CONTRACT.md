@@ -178,6 +178,9 @@ No response names the author. `GET /reviewsys/:id` gives the paper only these fi
 ```
 The note and history are not sent to authors.
 
+`GET /co-author/manuscripts/:manuscriptId/co-authors` and `PUT /co-author/co-authors/:id` answer only the paper's
+submitter. Anyone else gets 404. Completing a co-author adds them to the paper and to its revisions.
+
 `POST /revise-manuscript/:id/submit-revision` returns the new paper. Its message no longer says it went to re-review.
 ```json
 { "success": true, "message": "Revision submitted successfully.",

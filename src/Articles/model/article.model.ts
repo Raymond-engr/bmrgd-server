@@ -165,6 +165,7 @@ const ArticleSchema: Schema<IArticle> = new Schema(
       // An approved paper has none until it is published
       required: [
         function () {
+          // eslint-disable-next-line no-invalid-this -- mongoose binds the document
           return (this as unknown as IArticle).isPublished;
         },
         'Volume is required',
@@ -176,6 +177,7 @@ const ArticleSchema: Schema<IArticle> = new Schema(
       // An approved paper has none until it is published
       required: [
         function () {
+          // eslint-disable-next-line no-invalid-this -- mongoose binds the document
           return (this as unknown as IArticle).isPublished;
         },
         'Issue is required',

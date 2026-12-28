@@ -8,6 +8,10 @@ import {
   removeUploadsIfRefused,
 } from '../utils/manuscriptFiles';
 import express, { Request } from 'express';
+import { z } from 'zod';
+import validateRequest from '../middleware/validateRequest';
+import paymentController from '../controllers/admin/payment.controller';
+import { PaymentStatus } from '../Manuscript_Submission/models/manuscript.model';
 import adminController from '../controllers/admin.controller';
 import { parseManuscriptRequest } from '../middleware/parseManuscriptRequest';
 import {
@@ -26,6 +30,16 @@ import fs from 'fs';
 import dynamicEmailController from '../controllers/admin/dynamicEmail.controller';
 
 const router = express.Router();
+
+const paymentSchema = z.object({
+  params: z.object({
+    id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid manuscript ID format'),
+  }),
+  body: z.object({
+    status: z.nativeEnum(PaymentStatus),
+    note: z.string().max(1000).optional(),
+  }),
+});
 
 const upload = multer({
   storage: fileStorage(() => documentsDir),
@@ -163,6 +177,14 @@ router.post(
   authenticateAdminToken,
   adminRateLimiter,
   adminController.assignFaculty
+);
+
+router.patch(
+  '/manuscripts/:id/payment',
+  authenticateAdminToken,
+  adminRateLimiter,
+  validateRequest(paymentSchema),
+  paymentController.update
 );
 
 router.put(

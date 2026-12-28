@@ -132,3 +132,22 @@ review was sent. **The dashboard should show these as waiting for a copy.**
 
 ### Override
 `POST /admin/override-decision/:manuscriptId/override` now answers 400 without a `reason`.
+
+## Fee (phase 5)
+
+### Payment on a manuscript
+```json
+"payment": { "status": "due", "note": "...", "updatedBy": "<userId>", "updatedAt": "...", "history": [] }
+```
+`status` is `not_due`, `due`, `paid` or `waived`. Approval, normal or override, makes it `due`. It is on the admin list
+and detail. Author responses carry only `status` and `updatedAt`.
+
+### `PATCH /admin/manuscripts/:id/payment` (new, admin)
+```json
+{ "status": "waived", "note": "Board member" }
+```
+A note is required to waive. Returns `data: { manuscriptId, payment }`. Every change is kept in `history`.
+
+### Publishing
+`publish` answers 400 until a submitted paper is `paid` or `waived`. Manual uploads of past papers need nothing.
+**The dashboard needs a control to mark payment**, and should disable Publish until then.

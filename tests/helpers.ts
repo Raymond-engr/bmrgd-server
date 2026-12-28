@@ -28,6 +28,8 @@ export async function startApp() {
   });
   // Empty, not deleted, so a local .env cannot switch a service on.
   for (const k of [
+    'PAYMENT_DETAILS_NGN',
+    'PAYMENT_DETAILS_USD',
     'CROSSREF_USERNAME',
     'CROSSREF_PASSWORD',
     'CROSSREF_DOI_PREFIX',

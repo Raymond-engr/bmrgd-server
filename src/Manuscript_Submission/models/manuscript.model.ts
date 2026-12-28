@@ -23,6 +23,23 @@ export enum ReviewDecision {
   PUBLISHABLE_WITH_MAJOR_REVISION = 'publishable_with_major_revision',
 }
 
+// The publication fee, due once a paper is accepted
+export const PaymentStatus = {
+  NOT_DUE: 'not_due',
+  DUE: 'due',
+  PAID: 'paid',
+  WAIVED: 'waived',
+} as const;
+
+export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
+
+export interface IPaymentChange {
+  status: PaymentStatus;
+  note?: string;
+  updatedBy?: Types.ObjectId;
+  updatedAt?: Date;
+}
+
 // Manuscript interface extending Mongoose Document
 export interface IManuscript extends Document {
   // Basic Metadata
@@ -73,6 +90,8 @@ export interface IManuscript extends Document {
     confidentialCommentsToEditor?: string;
   };
   reviewedAt?: Date;
+
+  payment?: IPaymentChange & { history?: IPaymentChange[] };
 
   // Audit Trail for Admin Overrides
   overrideHistory?: Array<{
@@ -253,6 +272,26 @@ const ManuscriptSchema: Schema<IManuscript> = new Schema(
       type: Date,
     },
 
+    payment: {
+      status: {
+        type: String,
+        enum: Object.values(PaymentStatus),
+        default: PaymentStatus.NOT_DUE,
+      },
+      note: { type: String, trim: true },
+      updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+      updatedAt: Date,
+      history: [
+        {
+          _id: false,
+          status: String,
+          note: String,
+          updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+          updatedAt: Date,
+        },
+      ],
+    },
+
     // Audit Trail for Admin Overrides
     overrideHistory: [
       {
@@ -299,6 +338,20 @@ ManuscriptSchema.pre<IManuscript>('save', function (next) {
 // Pre-update hook to update updatedAt timestamp
 ManuscriptSchema.pre('findOneAndUpdate', function (next) {
   this.set({ updatedAt: new Date() });
+  next();
+});
+
+// Acceptance by any route, override included, makes the fee due
+ManuscriptSchema.pre<IManuscript>('save', function (next) {
+  /* eslint-disable no-invalid-this -- mongoose binds the document */
+  const accepted =
+    this.isModified('status') && this.status === ManuscriptStatus.APPROVED;
+  const status = this.payment?.status || PaymentStatus.NOT_DUE;
+  if (accepted && status === PaymentStatus.NOT_DUE) {
+    this.set('payment.status', PaymentStatus.DUE);
+    this.set('payment.updatedAt', new Date());
+  }
+  /* eslint-enable no-invalid-this */
   next();
 });
 

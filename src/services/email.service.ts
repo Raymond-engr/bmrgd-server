@@ -1,4 +1,6 @@
 /* eslint-disable max-lines */
+import { publicationFee } from '../templates/emails/publicationFee';
+import { contactMessageTemplate } from '../templates/emails/contactMessage.template';
 import { passwordResetTemplate } from '../templates/emails/passwordReset.template';
 import { signInLinkTemplate } from '../templates/emails/signInLink.template';
 import nodemailer, { Transporter } from 'nodemailer';
@@ -23,6 +25,24 @@ import {
 } from '../templates/emails';
 
 validateEnv();
+
+export interface ContactMessage {
+  topic: 'my_paper' | 'correction' | 'review' | 'collaboration';
+  name: string;
+  email: string;
+  message: string;
+  manuscriptNumber?: string;
+  paperTitle?: string;
+  field?: string;
+  institution?: string;
+}
+
+const CONTACT_TOPICS: Record<ContactMessage['topic'], string> = {
+  my_paper: 'About my paper',
+  correction: 'Correction to a paper',
+  review: 'Offer to review',
+  collaboration: 'Collaboration',
+};
 
 function numberedSubject(subject: string, number?: string): string {
   if (!number) return subject;
@@ -129,11 +149,19 @@ class EmailService {
     projectTitle: string,
     status: ManuscriptStatus,
     feedbackComments?: string,
-    manuscriptNumber?: string
+    manuscriptNumber?: string,
+    paymentStatus?: string
   ): Promise<void> {
+    // No fee is asked for when it is already settled
+    const fee =
+      status === ManuscriptStatus.APPROVED &&
+      paymentStatus !== 'paid' &&
+      paymentStatus !== 'waived';
     try {
       await this.transporter.sendMail({
         from: this.emailFrom,
+        // The receipt comes back as a reply
+        replyTo: fee ? process.env.SUPPORT_EMAIL : undefined,
         to: to,
         subject: numberedSubject(
           this.getManuscriptStatusUpdateSubject(status, projectTitle),
@@ -145,7 +173,8 @@ class EmailService {
             projectTitle,
             status,
             undefined,
-            feedbackComments
+            feedbackComments,
+            fee ? publicationFee(manuscriptNumber) : ''
           ),
           manuscriptNumber
         ),
@@ -160,6 +189,29 @@ class EmailService {
       );
       throw error;
     }
+  }
+
+  async sendContactEmail(contact: ContactMessage): Promise<void> {
+    const topic = CONTACT_TOPICS[contact.topic];
+    await this.transporter.sendMail({
+      from: this.emailFrom,
+      to: process.env.SUPPORT_EMAIL,
+      replyTo: { name: contact.name, address: contact.email },
+      subject: `Website message: ${topic}`,
+      html: contactMessageTemplate(
+        topic,
+        [
+          ['Name', contact.name],
+          ['Email', contact.email],
+          ['Manuscript number', contact.manuscriptNumber],
+          ['Paper title', contact.paperTitle],
+          ['Field', contact.field],
+          ['Institution', contact.institution],
+        ],
+        contact.message
+      ),
+    });
+    logger.info(`Contact message sent: ${contact.topic}`);
   }
 
   async sendReviewAssignmentEmail(

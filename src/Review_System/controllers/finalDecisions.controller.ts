@@ -173,7 +173,8 @@ class DecisionsController {
           manuscript.title,
           manuscript.status,
           undefined,
-          manuscript.manuscriptNumber
+          manuscript.manuscriptNumber,
+          manuscript.payment?.status
         );
       } catch (error) {
         logger.error(

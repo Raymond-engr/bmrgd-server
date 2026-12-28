@@ -6,7 +6,8 @@ export const manuscriptStatusUpdateTemplate = (
   manuscriptTitle: string,
   status: ManuscriptStatus,
   fundingAmount?: number,
-  feedbackComments?: string
+  feedbackComments?: string,
+  feeNotice = ''
 ): string => {
   let subjectLine = '';
   let bodyContent = '';
@@ -19,7 +20,7 @@ export const manuscriptStatusUpdateTemplate = (
     `;
     bodyContent += `
         <p>Your manuscript will be prepared for publication in the BMRGD-Biomedical Journal.</p>
-        <p>Login into your author dashboard using the credentials sent previously to view the status of your manuscript.</p>
+        ${feeNotice}
     `;
   } else if (status === ManuscriptStatus.REJECTED) {
     subjectLine = 'Update on Your Manuscript Submission: Decision Made';

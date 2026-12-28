@@ -55,6 +55,7 @@ class AuthorController {
 
       // Find all manuscripts by this author
       const manuscripts = await Manuscript.find({ submitter: userId })
+        .select('-payment.note -payment.updatedBy -payment.history')
         .sort({
           updatedAt: -1,
         })
@@ -116,6 +117,7 @@ class AuthorController {
 
       // Find the manuscript and verify ownership
       const manuscript = await Manuscript.findById(manuscriptId)
+        .select('-payment.note -payment.updatedBy -payment.history')
         .populate('submitter coAuthors', 'name email affiliation orcid')
         .populate('incompleteCoAuthors', 'name email faculty affiliation orcid')
         .populate('revisedFrom', 'title status createdAt')

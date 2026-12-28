@@ -59,6 +59,10 @@ async function approvedArticle(tag: string, articleType: string) {
     status: 'approved',
   });
   assert.equal(res.status, 200, res.body.message);
+  const fee = await ctx.call('PATCH', `/admin/manuscripts/${m._id}/payment`, {
+    status: 'paid',
+  });
+  assert.equal(fee.status, 200, fee.body.message);
   return (await Article.findOne({ manuscriptId: m._id }))!;
 }
 

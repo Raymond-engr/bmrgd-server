@@ -1,6 +1,7 @@
 /* eslint-disable max-lines */
 import { Request, Response } from 'express';
 import Article, { ArticleType } from '../../Articles/model/article.model';
+import Manuscript from '../../Manuscript_Submission/models/manuscript.model';
 import Volume from '../models/volume.model';
 import Issue from '../models/issue.model';
 import User, { IUser } from '../../model/user.model';
@@ -109,6 +110,17 @@ class PublicationController {
       if (issue.volume.toString() !== volumeId) {
         throw new BadRequestError(
           'Issue does not belong to the selected volume'
+        );
+      }
+
+      // A submitted paper waits for its fee. Past papers have no manuscript.
+      const unpaid = await Manuscript.exists({
+        _id: article.manuscriptId,
+        'payment.status': { $nin: ['paid', 'waived'] },
+      });
+      if (article.manuscriptId && unpaid) {
+        throw new BadRequestError(
+          'Mark the publication fee paid or waived before publishing.'
         );
       }
 

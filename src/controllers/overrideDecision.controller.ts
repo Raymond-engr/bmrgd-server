@@ -98,7 +98,8 @@ class OverrideDecisionController {
             manuscript.title,
             manuscript.status as ManuscriptStatus,
             undefined,
-            manuscript.manuscriptNumber
+            manuscript.manuscriptNumber,
+            manuscript.payment?.status
           );
         } catch (error) {
           logger.error('Failed to send status update email:', error);

@@ -64,12 +64,12 @@ This file is about behaviour. Tick a box when it is built and tested. Paths are 
 - [x] Override stays, and works at any status with any number of reviews. Reason required. It also skips the blind copy rule.
 
 ## Phase 5: fee and contact
-- [ ] `payment` on the manuscript: `status` (`not_due`, `due`, `paid`, `waived`), `note`, `updatedBy`, `updatedAt`. It becomes
+- [x] `payment` on the manuscript: `status` (`not_due`, `due`, `paid`, `waived`), `note`, `updatedBy`, `updatedAt`. It becomes
   `due` on approval, normal or override. `PATCH /admin/manuscripts/:id/payment` changes it, and waiving needs a note.
-- [ ] Publishing needs `paid` or `waived`. Manual uploads of past papers don't.
-- [ ] The acceptance email shows both fees, asks for the manuscript number as reference and a reply with the receipt, and
+- [x] Publishing needs `paid` or `waived`. Manual uploads of past papers don't.
+- [x] The acceptance email shows both fees, asks for the manuscript number as reference and a reply with the receipt, and
   prints `PAYMENT_DETAILS_NGN` and `PAYMENT_DETAILS_USD` from `.env`. If they are empty it says the editors will send them.
-- [ ] `POST /contact`, as in API-CONTRACT.md. Send to `SUPPORT_EMAIL` with reply-to set to the sender. Escape what they typed.
+- [x] `POST /contact`, as in API-CONTRACT.md. Send to `SUPPORT_EMAIL` with reply-to set to the sender. Escape what they typed.
   Limit it to about five an hour per address. Nothing is stored.
 
 ## Phase 6: finish
@@ -84,12 +84,12 @@ This file is about behaviour. Tick a box when it is built and tested. Paths are 
   response. Start it with the date, the commit and what isn't finished.
 
 ## Where things stand (28 December 2026)
-Phases 1 to 4 are built, tested and committed. Continue at phase 5. The START steps in the kit prompt are done:
+Phases 1 to 5 are built, tested and committed. Continue at phase 6. The START steps in the kit prompt are done:
 don't run `rebrand-server.mjs` again.
 
 - New-paper emails count as on whenever SMTP is set up. Raymond chose not to add a separate switch.
 - Change only the BMRGD folders. Don't touch any UBJH repository.
-- Lint is at 138 errors (it started at 168). Add none.
+- Lint is at 139 errors (it started at 168). Add none.
 - Tests run one file at a time, because they share the upload folders.
 - The rules for reviews are in `Review_System/services/`: tally, matching, blind copy check and assigning.
 - `originPdfFile` (or `originRevisedPdfFile`) being set is the record that a copy without names was uploaded.

@@ -204,6 +204,7 @@ class AdminController {
               isReviewProcessCompleted: 1,
               originPdfFile: 1,
               originRevisedPdfFile: 1,
+              payment: 1,
             },
           },
         ];
@@ -260,6 +261,7 @@ class AdminController {
               isReviewProcessCompleted: 1,
               originPdfFile: 1,
               originRevisedPdfFile: 1,
+              payment: 1,
             },
           },
         ];

@@ -6,12 +6,14 @@ import authorRoutes from '../authors/routes/index';
 import reviewerRoutes from '../Reviewers/routes/reviewer.routes';
 import reviewSystemRoutes from '../Review_System/routes/review.routes';
 import publicationRoutes from '../Publication/routes/publication.routes';
+import contactRoutes from '../Contact/contact.routes';
 import overrideDecisionRoutes from './overrideDecision.routes';
 
 const router = Router();
 
 // Mount route groups
 router.use('/submit', submitRoutes);
+router.use('/contact', contactRoutes);
 router.use('/admin', adminRoutes);
 router.use('/auth', authRoutes);
 router.use('/', authorRoutes);

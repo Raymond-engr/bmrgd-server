@@ -80,11 +80,11 @@ This file is about behaviour. Tick a box when it is built and tested. Paths are 
 - [x] A test of the whole path with an in-memory MongoDB and no real email: submit, blind copy, assign three, two in favour,
   approve, mark paid, publish with a PDF, read it publicly. Then the same paper path with an override and no reviews, password
   reset ending old sessions, and one account signing in as author and reviewer.
-- [ ] `docs/DASHBOARD-CONTRACT.md`: for each dashboard, every route, field or rule that differs from UBJH, with an example
+- [x] `docs/DASHBOARD-CONTRACT.md`: for each dashboard, every route, field or rule that differs from UBJH, with an example
   response. Start it with the date, the commit and what isn't finished.
 
 ## Where things stand (28 December 2026)
-Phases 1 to 5 are built, tested and committed. Continue at phase 6. The START steps in the kit prompt are done:
+All six phases are built and committed. What is left is listed at the top of DASHBOARD-CONTRACT.md. The START steps in the kit prompt are done:
 don't run `rebrand-server.mjs` again.
 
 - New-paper emails count as on whenever SMTP is set up. Raymond chose not to add a separate switch.
@@ -95,4 +95,4 @@ don't run `rebrand-server.mjs` again.
 - `originPdfFile` (or `originRevisedPdfFile`) being set is the record that a copy without names was uploaded.
 - `ADMIN_EMAIL` may be any valid address.
 - Not in any phase yet: the site uses `firstPageImage` and `pdfSize` on articles, and nothing provides them.
-  CORS on `/uploads` for downloading from the dashboards is also unchecked.
+  CORS on `/uploads` is checked in `tests/wholePath.test.ts`.

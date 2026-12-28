@@ -82,3 +82,14 @@ This file is about behaviour. Tick a box when it is built and tested. Paths are 
   reset ending old sessions, and one account signing in as author and reviewer.
 - [ ] `docs/DASHBOARD-CONTRACT.md`: for each dashboard, every route, field or rule that differs from UBJH, with an example
   response. Start it with the date, the commit and what isn't finished.
+
+## Where things stand (28 December 2026)
+Phases 1 to 3 are built, tested and committed. Continue at phase 4. The START steps in the kit prompt are done:
+don't run `rebrand-server.mjs` again.
+
+- New-paper emails count as on whenever SMTP is set up. Raymond chose not to add a separate switch.
+- Change only the BMRGD folders. Don't touch any UBJH repository.
+- Lint is at 144 errors (it started at 168). Add none.
+- `ADMIN_EMAIL` may be any valid address.
+- Not in any phase yet: the site uses `firstPageImage` and `pdfSize` on articles, and nothing provides them.
+  CORS on `/uploads` for downloading from the dashboards is also unchecked.

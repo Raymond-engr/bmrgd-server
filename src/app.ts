@@ -30,6 +30,10 @@ const swaggerDocument: any = YAML.load('./swagger.yaml');
 
 const app: Application = express();
 
+// Reset and invitation links carry a secret that must not reach the logs
+const redact = (url: string) => url.replace(/[0-9a-f]{64}/gi, '[token]');
+morgan.token('url', (req: Request) => redact(req.originalUrl || req.url));
+
 app.set('trust proxy', 1);
 
 app.use(compression());
@@ -51,7 +55,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.use((req: Request, res: Response, next: NextFunction) => {
-  logger.info(`${req.method} ${req.url}`);
+  logger.info(`${req.method} ${redact(req.url)}`);
   next();
 });
 

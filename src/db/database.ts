@@ -13,6 +13,12 @@ const connectDB = async (): Promise<void> => {
         serverSelectionTimeoutMS: 5000,
       });
       logger.info(`MongoDB Connected: ${mongoose.connection.host}`);
+      // Accounts from before roles[] get it from their one role
+      await mongoose.connection
+        .collection('Users')
+        .updateMany({ roles: { $exists: false } }, [
+          { $set: { roles: ['$role'] } },
+        ]);
       return;
     } catch (error: any) {
       logger.error(`MongoDB connection failed. Retries left: ${retries - 1}. Error: ${error.message}`);

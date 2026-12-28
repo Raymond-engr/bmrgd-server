@@ -31,6 +31,12 @@ class UnauthorizedError extends AppError {
   }
 }
   
+class GoneError extends AppError {
+  constructor(message: string) {
+    super(message, 410);
+  }
+}
+  
 class ForbiddenError extends AppError {
   constructor(message: string) {
     super(message, 403);
@@ -107,4 +113,5 @@ export {
   CastError,
   DuplicateKeyError,
   FileUploadError,
+  GoneError
 };

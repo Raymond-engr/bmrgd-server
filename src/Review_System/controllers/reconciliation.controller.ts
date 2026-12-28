@@ -66,7 +66,7 @@ class ReconciliationController {
       const existingReviewerIds = reviews.map((r) => r.reviewer.toString());
 
       const reconciliationReviewer = await User.findOne({
-        role: UserRole.REVIEWER,
+        roles: UserRole.REVIEWER,
         isActive: true,
         assignedFaculty: { $in: eligibleFaculties },
         _id: { $nin: existingReviewerIds },

@@ -1,28 +1,23 @@
+import { randomInt } from 'crypto';
+
+const LOWER = 'abcdefghijklmnopqrstuvwxyz';
+const UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const DIGITS = '0123456789';
+const SPECIAL = '!@#$%^&*()-_=+';
+
+const pick = (set: string) => set[randomInt(set.length)];
+
 const generateSecurePassword = (length: number = 12): string => {
-  const charset: string =
-    'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+';
-  let password: string = '';
+  const all = LOWER + UPPER + DIGITS + SPECIAL;
+  // At least one of each class
+  const chars = [pick(LOWER), pick(UPPER), pick(DIGITS), pick(SPECIAL)];
+  while (chars.length < length) chars.push(pick(all));
 
-  // Ensure at least one character from each character class
-  password += charset.slice(0, 26).charAt(Math.floor(Math.random() * 26)); // lowercase
-  password += charset.slice(26, 52).charAt(Math.floor(Math.random() * 26)); // uppercase
-  password += charset.slice(52, 62).charAt(Math.floor(Math.random() * 10)); // number
-  password += charset
-    .slice(62)
-    .charAt(Math.floor(Math.random() * (charset.length - 62))); // special
-
-  // Fill the rest randomly
-  const remainingLength: number = length - 4;
-  for (let i: number = 0; i < remainingLength; i++) {
-    const randomIndex: number = Math.floor(Math.random() * charset.length);
-    password += charset[randomIndex];
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
   }
-
-  // Shuffle the password
-  return password
-    .split('')
-    .sort(() => 0.5 - Math.random())
-    .join('');
+  return chars.join('');
 };
 
 export default generateSecurePassword;

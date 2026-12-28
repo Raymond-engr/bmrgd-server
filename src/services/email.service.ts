@@ -1,3 +1,6 @@
+/* eslint-disable max-lines */
+import { passwordResetTemplate } from '../templates/emails/passwordReset.template';
+import { signInLinkTemplate } from '../templates/emails/signInLink.template';
 import nodemailer, { Transporter } from 'nodemailer';
 import logger from '../utils/logger';
 import validateEnv from '../utils/validateEnv';
@@ -257,6 +260,41 @@ class EmailService {
     } catch (error) {
       logger.error(
         'Failed to send reviewer credentials email:',
+        error instanceof Error ? error.message : 'Unknown error'
+      );
+    }
+  }
+
+  async sendPasswordResetEmail(email: string, token: string): Promise<void> {
+    await this.transporter.sendMail({
+      from: this.emailFrom,
+      to: email,
+      subject: 'Choose a new password',
+      html: passwordResetTemplate(`${this.frontendUrl}/reset-password/${token}`),
+    });
+  }
+
+  async sendSignInLinkEmail(
+    email: string,
+    name: string,
+    role: string
+  ): Promise<void> {
+    try {
+      await this.transporter.sendMail({
+        from: this.emailFrom,
+        to: email,
+        subject: 'Sign in to BMRGD-Biomedical Journal',
+        html: signInLinkTemplate(
+          name,
+          role,
+          `${this.frontendUrl}/${role}/login`,
+          `${this.frontendUrl}/forgot-password`
+        ),
+      });
+      logger.info(`Sign-in link sent to: ${email}`);
+    } catch (error) {
+      logger.error(
+        'Failed to send sign-in link:',
         error instanceof Error ? error.message : 'Unknown error'
       );
     }

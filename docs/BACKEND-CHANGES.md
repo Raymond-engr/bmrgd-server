@@ -28,19 +28,19 @@ This file is about behaviour. Tick a box when it is built and tested. Paths are 
 - [x] The confirmation must not promise sign-in details "within 24 hours". The editors send them when they choose.
 
 ## Phase 3: accounts
-- [ ] One account, several roles. Add `roles: UserRole[]`, filled from `role` for existing users. `role` in the token is the
+- [x] One account, several roles. Add `roles: UserRole[]`, filled from `role` for existing users. `role` in the token is the
   one signed in as. Many controllers check `req.user.role`, so set `req.user` to a plain object with that role. Never assign
   it on the database document, because a later `save()` would store it.
-- [ ] Change queries that filter on `role` to `roles`. Inviting or adding someone who already has an account adds the role.
+- [x] Change queries that filter on `role` to `roles`. Inviting or adding someone who already has an account adds the role.
   Removing a reviewer removes the role, not an account that is also an author.
-- [ ] Sending author details generates a new password. For an account that already has one, email a sign-in link instead,
+- [x] Sending author details generates a new password. For an account that already has one, email a sign-in link instead,
   or a reviewer who submits a paper loses their password. This happens in `author-management.controller.ts`,
   `author.controller.ts`, `reviewer.controller.ts` and `sendReview.controller.ts`.
-- [ ] Password reset, as in API-CONTRACT.md. Store only a hash of the token. Use `templates/emails/passwordReset.template.ts`.
-- [ ] Ending every session: add a number to the user, put it in both tokens, raise it on reset, and check it on access and
+- [x] Password reset, as in API-CONTRACT.md. Store only a hash of the token. Use `templates/emails/passwordReset.template.ts`.
+- [x] Ending every session: add a number to the user, put it in both tokens, raise it on reset, and check it on access and
   refresh. The blacklist only covers tokens already seen.
-- [ ] Sign-in says whether an email exists. Use one message: "That email and password do not match."
-- [ ] `passwordGenerator.ts` uses `Math.random`. Use `crypto`.
+- [x] Sign-in says whether an email exists. Use one message: "That email and password do not match."
+- [x] `passwordGenerator.ts` uses `Math.random`. Use `crypto`.
 
 ## Phase 4: review
 - [ ] Three reviewers. Put the number in one constant. Two is assumed in `assignReview`, `review`, `adminReview`,

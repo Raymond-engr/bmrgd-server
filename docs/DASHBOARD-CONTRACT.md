@@ -66,3 +66,25 @@ Revision and admin edit uploads accept `.doc` as well as `.docx`. A wrong type a
 ### Co-authors
 A co-author with a name and an email is added to the paper. One without an email is kept in `incompleteCoAuthors`
 and **does not appear on the published article** until completed before approval.
+
+## Accounts (phase 3)
+
+### Signing in
+The three login routes are unchanged. `user.roles` is new, in the login and `verify-token` responses:
+```json
+{ "id": "...", "name": "...", "email": "...", "role": "reviewer", "roles": ["author", "reviewer"] }
+```
+`role` is the one signed in as, and a token works only for it. To switch, sign in on the other login page.
+A wrong email, password or role all answer 401 "That email and password do not match."
+
+### Adding people who already have an account
+`/reviewer/invite`, `/reviewer/add` and the author equivalents now add the role. They answer 400 only if the account
+already has that role. Someone with a password gets a sign-in link and keeps the password.
+`send-credentials` and `resend-credentials` behave the same way, so "resend" no longer resets a password.
+
+### Deleting
+Deleting a reviewer or author removes that role. The account goes only if it has no other role.
+
+### Password reset (public site, already built)
+`POST /auth/forgot-password`, `GET /auth/reset-password/:token`, `POST /auth/reset-password`, as in API-CONTRACT.md.
+A reset ends every session: expect 401 "Please sign in again". Admin accounts are not reset this way.

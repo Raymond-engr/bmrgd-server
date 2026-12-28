@@ -1,3 +1,9 @@
+import {
+  addToRole,
+  grantSignIn,
+  inviteToRole,
+  removeRole,
+} from '../../services/account.service';
 import { Request, Response } from 'express';
 import crypto from 'crypto';
 import User, { UserRole } from '../../model/user.model';
@@ -11,7 +17,6 @@ import {
 import asyncHandler from '../../utils/asyncHandler';
 import logger from '../../utils/logger';
 import emailService from '../../services/email.service';
-import generateSecurePassword from '../../utils/passwordGenerator';
 import { Types } from 'mongoose';
 
 interface AuthorAuthenticatedRequest extends Request {
@@ -144,34 +149,8 @@ class AuthorController {
 
       logger.info(`Author invitation request received for email: ${email}`);
 
-      const existingAuthor = await User.findOne({ email });
-      if (existingAuthor) {
-        logger.warn(`Attempt to invite already registered email: ${email}`);
-        throw new BadRequestError('Email already registered');
-      }
-
-      // Generate invite token
-      const inviteToken = crypto.randomBytes(32).toString('hex');
-      const hashedToken = crypto
-        .createHash('sha256')
-        .update(inviteToken)
-        .digest('hex');
-
-      // Store invitation
-      await User.create({
-        email,
-        inviteToken: hashedToken,
-        inviteTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days
-        role: UserRole.AUTHOR,
-        invitationStatus: 'pending',
-        isActive: false,
-      });
-
-      logger.info(`Created author invitation record for email: ${email}`);
-
-      // Send invitation email
-      await emailService.sendAuthorInvitationEmail(email, inviteToken);
-      logger.info(`Author invitation email sent to: ${email}`);
+      await inviteToRole(email, UserRole.AUTHOR);
+      logger.info(`Author invitation handled for: ${email}`);
 
       res.status(200).json({
         success: true,
@@ -207,32 +186,18 @@ class AuthorController {
         throw new BadRequestError('Invalid or expired invitation token');
       }
 
-      // Generate a secure password for the author
-      const generatedPassword = generateSecurePassword();
-
       // Update author profile
       author.name = name;
       author.faculty = faculty;
       author.affiliation = affiliation;
       author.orcid = orcid;
-      author.password = generatedPassword;
-      author.isActive = true;
-      author.credentialsSent = true;
-      author.credentialsSentAt = new Date();
       author.inviteToken = undefined;
       author.inviteTokenExpires = undefined;
       author.invitationStatus = 'accepted';
 
-      await author.save();
+      await author.save({ validateModifiedOnly: true });
+      await grantSignIn(author._id, UserRole.AUTHOR);
       logger.info(`Author profile completed for: ${author.email}`);
-
-      // Send login credentials to the author
-      await emailService.sendAuthorCredentialsEmail(
-        author.email,
-        author.name,
-        generatedPassword
-      );
-      logger.info(`Login credentials sent to author: ${author.email}`);
 
       res.status(200).json({
         success: true,
@@ -257,42 +222,14 @@ class AuthorController {
 
       logger.info(`Manual author profile creation request for email: ${email}`);
 
-      // Check if author already exists
-      const existingAuthor = await User.findOne({ email });
-      if (existingAuthor) {
-        logger.warn(
-          `Attempt to create profile for already registered email: ${email}`
-        );
-        throw new BadRequestError('Email already registered as an author');
-      }
-
-      // Generate a secure password for the author
-      const generatedPassword = generateSecurePassword();
-
-      // Create new author profile
-      const newAuthor = await User.create({
+      const newAuthor = await addToRole(UserRole.AUTHOR, {
         email,
         name,
         faculty,
         affiliation,
         orcid,
-        password: generatedPassword,
-        role: UserRole.AUTHOR,
-        credentialsSent: true,
-        credentialsSentAt: new Date(),
-        isActive: true,
-        invitationStatus: 'added',
       });
-
-      logger.info(`Author profile manually created for: ${email}`);
-
-      // Send login credentials to the author
-      await emailService.sendAuthorCredentialsEmail(
-        email,
-        name,
-        generatedPassword
-      );
-      logger.info(`Login credentials sent to author: ${email}`);
+      logger.info(`Author profile added for: ${email}`);
 
       res.status(201).json({
         success: true,
@@ -343,7 +280,7 @@ class AuthorController {
         );
       }
 
-      await User.findByIdAndDelete(id);
+      await removeRole(author, UserRole.AUTHOR);
       logger.info(`Admin ${user._id} deleted author ${id}`);
 
       res.status(200).json({
@@ -367,7 +304,7 @@ class AuthorController {
       // Update expired invitations
       await User.updateMany(
         {
-          role: UserRole.AUTHOR,
+          roles: UserRole.AUTHOR,
           invitationStatus: 'pending',
           inviteTokenExpires: { $lt: new Date() },
         },
@@ -375,7 +312,7 @@ class AuthorController {
       );
 
       const invitations = await User.find({
-        role: UserRole.AUTHOR,
+        roles: UserRole.AUTHOR,
         invitationStatus: { $in: ['pending', 'expired', 'accepted', 'added'] },
       }).select(
         '_id email assignedFaculty inviteTokenExpires createdAt invitationStatus'

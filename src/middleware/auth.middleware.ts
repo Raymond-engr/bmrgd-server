@@ -1,3 +1,4 @@
+import { hasRole } from '../services/account.service';
 import { Request, Response, NextFunction } from 'express';
 import {
   UnauthorizedError,
@@ -9,155 +10,65 @@ import User, { UserRole } from '../model/user.model';
 
 interface UserPayload {
   userId: string;
+  role?: string;
+  sv?: number;
 }
 
 interface AuthRequest extends Request {
   user?: any;
 }
 
-// Authenticate admin access token
-const authenticateAdminToken = async (
-  req: AuthRequest,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
-    const authHeader = req.headers.authorization;
-    const token = authHeader?.split(' ')[1];
+/**
+ * The token says which role was signed in as, and the account must still hold
+ * it. req.user is a plain copy carrying that role, so nothing can save it.
+ */
+function authenticate(required?: UserRole) {
+  return async (req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+      const token = req.headers.authorization?.split(' ')[1];
+      if (!token) {
+        throw new UnauthorizedError('Access token required');
+      }
 
-    if (!token) {
-      throw new UnauthorizedError('Access token required');
+      const payload = (await tokenService.verifyAccessToken(
+        token
+      )) as UserPayload;
+      const user = await User.findById(payload.userId);
+      if (!user) {
+        throw new UnauthorizedError('User not found');
+      }
+      if ((payload.sv || 0) !== (user.sessionVersion || 0)) {
+        throw new UnauthorizedError('Please sign in again');
+      }
+
+      const role = payload.role as UserRole;
+      if ((required && role !== required) || !hasRole(user, role)) {
+        throw new ForbiddenError(
+          `Access denied: ${required || 'valid role'} privileges required`
+        );
+      }
+      if (required && required !== UserRole.ADMIN && !user.isActive) {
+        throw new UnauthorizedError('Your account is not active');
+      }
+
+      req.user = {
+        ...user.toObject(),
+        _id: user._id,
+        id: String(user._id),
+        role,
+      } as any;
+      next();
+    } catch (error) {
+      next(error);
     }
+  };
+}
 
-    const payload = (await tokenService.verifyAccessToken(
-      token
-    )) as UserPayload;
-    const user = await User.findById(payload.userId);
-
-    if (!user) {
-      throw new UnauthorizedError('User not found');
-    }
-
-    if (user.role !== 'admin') {
-      throw new ForbiddenError('Access denied: Admin privileges required');
-    }
-
-    req.user = user;
-    next();
-  } catch (error) {
-    next(error);
-  }
-};
-
-// Authenticate author access token
-const authenticateAuthorToken = async (
-  req: AuthRequest,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
-    const authHeader = req.headers.authorization;
-    const token = authHeader?.split(' ')[1];
-
-    if (!token) {
-      throw new UnauthorizedError('Access token required');
-    }
-
-    const payload = (await tokenService.verifyAccessToken(
-      token
-    )) as UserPayload;
-    const user = await User.findById(payload.userId);
-
-    if (!user) {
-      throw new UnauthorizedError('User not found');
-    }
-
-    if (user.role !== UserRole.AUTHOR) {
-      throw new ForbiddenError('Access denied: Author privileges required');
-    }
-
-    if (!user.isActive) {
-      throw new UnauthorizedError('Your account is not active');
-    }
-
-    req.user = user;
-    next();
-  } catch (error) {
-    next(error);
-  }
-};
-
-// Authenticate reviewer access token
-const authenticateReviewerToken = async (
-  req: AuthRequest,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
-    const authHeader = req.headers.authorization;
-    const token = authHeader?.split(' ')[1];
-
-    if (!token) {
-      throw new UnauthorizedError('Access token required');
-    }
-
-    const payload = (await tokenService.verifyAccessToken(
-      token
-    )) as UserPayload;
-    const user = await User.findById(payload.userId);
-
-    if (!user) {
-      throw new UnauthorizedError('User not found');
-    }
-
-    if (user.role !== UserRole.REVIEWER) {
-      throw new ForbiddenError('Access denied: Reviewer privileges required');
-    }
-
-    if (!user.isActive) {
-      throw new UnauthorizedError('Your account is not active');
-    }
-
-    req.user = user;
-    next();
-  } catch (error) {
-    next(error);
-  }
-};
-
-// Authenticate any valid user (admin or researcher)
-const authenticateToken = async (
-  req: AuthRequest,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
-    const authHeader = req.headers.authorization;
-    const token = authHeader?.split(' ')[1];
-
-    if (!token) {
-      throw new UnauthorizedError('Access token required');
-    }
-
-    const payload = (await tokenService.verifyAccessToken(
-      token
-    )) as UserPayload;
-    const user = await User.findById(payload.userId);
-
-    if (!user) {
-      throw new UnauthorizedError('User not found');
-    }
-
-    if (!['admin', 'author', 'reviewer'].includes(user.role)) {
-      throw new ForbiddenError('Invalid user role');
-    }
-
-    req.user = user;
-    next();
-  } catch (error) {
-    next(error);
-  }
-};
+const authenticateAdminToken = authenticate(UserRole.ADMIN);
+const authenticateAuthorToken = authenticate(UserRole.AUTHOR);
+const authenticateReviewerToken = authenticate(UserRole.REVIEWER);
+// Any signed-in user
+const authenticateToken = authenticate();
 
 // Check article moderation permissions
 const authorizeModeration = async (

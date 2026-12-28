@@ -1,11 +1,10 @@
+import { grantSignIn } from '../../services/account.service';
 import { Request, Response } from 'express';
 import User, { UserRole } from '../../model/user.model';
 import Manuscript, {
   IManuscript,
 } from '../../Manuscript_Submission/models/manuscript.model';
 import { BadRequestError, NotFoundError } from '../../utils/customErrors';
-import emailService from '../../services/email.service';
-import generateSecurePassword from '../../utils/passwordGenerator';
 import asyncHandler from '../../utils/asyncHandler';
 import logger from '../../utils/logger';
 
@@ -22,7 +21,7 @@ class AuthorManagementController {
     async (req: Request, res: Response): Promise<void> => {
       const user = (req as AdminAuthenticatedRequest).user;
       // Find all users with the author role
-      const authors = await User.find({ role: UserRole.AUTHOR }).select(
+      const authors = await User.find({ roles: UserRole.AUTHOR }).select(
         '_id name email credentialsSent credentialsSentAt lastLogin orcid affiliation assignedFaculty faculty'
       );
 
@@ -69,23 +68,7 @@ class AuthorManagementController {
         throw new NotFoundError('Author not found');
       }
 
-      // Generate a secure password
-      const generatedPassword = generateSecurePassword();
-
-      // Update the author record
-      author.password = generatedPassword;
-      author.role = UserRole.AUTHOR;
-      author.isActive = true;
-      author.credentialsSent = true;
-      author.credentialsSentAt = new Date();
-      await author.save();
-
-      // Send credentials email
-      await emailService.sendAuthorCredentialsEmail(
-        author.email,
-        author.name,
-        generatedPassword
-      );
+      await grantSignIn(author._id, UserRole.AUTHOR);
 
       logger.info(`Admin ${user._id} sent credentials to author ${authorId}`);
 
@@ -161,20 +144,7 @@ class AuthorManagementController {
         );
       }
 
-      // Generate a new password
-      const generatedPassword = generateSecurePassword();
-
-      // Update the author record
-      author.password = generatedPassword;
-      author.credentialsSentAt = new Date();
-      await author.save();
-
-      // Send credentials email
-      await emailService.sendAuthorCredentialsEmail(
-        author.email,
-        author.name,
-        generatedPassword
-      );
+      await grantSignIn(author._id, UserRole.AUTHOR);
 
       logger.info(`Admin ${user._id} resent credentials to author ${authorId}`);
 

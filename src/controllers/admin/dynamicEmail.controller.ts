@@ -39,7 +39,7 @@ class DynamicEmailController {
 
       // Filter by role
       if (role && role !== 'all') {
-        query.role = role;
+        query.roles = role;
       }
 
       // Search by name or email

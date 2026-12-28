@@ -1,4 +1,10 @@
 /* eslint-disable max-lines */
+import {
+  addToRole,
+  grantSignIn,
+  inviteToRole,
+  removeRole,
+} from '../../services/account.service';
 import { Request, Response } from 'express';
 import crypto from 'crypto';
 import User, { UserRole } from '../../model/user.model';
@@ -12,7 +18,6 @@ import {
 } from '../../utils/customErrors';
 import asyncHandler from '../../utils/asyncHandler';
 import logger from '../../utils/logger';
-import generateSecurePassword from '../../utils/passwordGenerator';
 import { Types } from 'mongoose';
 
 interface IPaginationOptions {
@@ -46,34 +51,8 @@ class ReviewerController {
 
       logger.info(`Reviewer invitation request received for email: ${email}`);
 
-      const existingReviewer = await User.findOne({ email });
-      if (existingReviewer) {
-        logger.warn(`Attempt to invite already registered email: ${email}`);
-        throw new BadRequestError('Email already registered');
-      }
-
-      // Generate invite token
-      const inviteToken = crypto.randomBytes(32).toString('hex');
-      const hashedToken = crypto
-        .createHash('sha256')
-        .update(inviteToken)
-        .digest('hex');
-
-      // Store invitation
-      await User.create({
-        email,
-        inviteToken: hashedToken,
-        inviteTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days
-        role: UserRole.REVIEWER,
-        invitationStatus: 'pending',
-        isActive: false,
-      });
-
-      logger.info(`Created reviewer invitation record for email: ${email}`);
-
-      // Send invitation email
-      await emailService.sendReviewerInvitationEmail(email, inviteToken);
-      logger.info(`Reviewer invitation email sent to: ${email}`);
+      await inviteToRole(email, UserRole.REVIEWER);
+      logger.info(`Reviewer invitation handled for: ${email}`);
 
       res.status(200).json({
         success: true,
@@ -115,33 +94,19 @@ class ReviewerController {
         throw new BadRequestError('Invalid or expired invitation token');
       }
 
-      // Generate a secure password for the reviewer
-      const generatedPassword = generateSecurePassword();
-
       // Update reviewer profile
       reviewer.name = name;
       reviewer.faculty = faculty;
       reviewer.affiliation = affiliation;
       reviewer.phoneNumber = phoneNumber;
       reviewer.areaOfSpecialization = areaOfSpecialization;
-      reviewer.password = generatedPassword;
-      reviewer.isActive = true;
-      reviewer.credentialsSent = true;
-      reviewer.credentialsSentAt = new Date();
       reviewer.inviteToken = undefined;
       reviewer.inviteTokenExpires = undefined;
       reviewer.invitationStatus = 'accepted';
 
-      await reviewer.save();
+      await reviewer.save({ validateModifiedOnly: true });
+      await grantSignIn(reviewer._id, UserRole.REVIEWER);
       logger.info(`Reviewer profile completed for: ${reviewer.email}`);
-
-      // Send login credentials to the reviewer
-      await emailService.sendReviewerCredentialsEmail(
-        reviewer.email,
-        reviewer.name,
-        generatedPassword
-      );
-      logger.info(`Login credentials sent to reviewer: ${reviewer.email}`);
 
       res.status(200).json({
         success: true,
@@ -168,41 +133,13 @@ class ReviewerController {
         `Manual reviewer profile creation request for email: ${email}`
       );
 
-      // Check if reviewer already exists
-      const existingReviewer = await User.findOne({ email });
-      if (existingReviewer) {
-        logger.warn(
-          `Attempt to create profile for already registered email: ${email}`
-        );
-        throw new BadRequestError('Email already registered as a reviewer');
-      }
-
-      // Generate a secure password for the reviewer
-      const generatedPassword = generateSecurePassword();
-
-      // Create new reviewer profile
-      const newReviewer = await User.create({
+      const newReviewer = await addToRole(UserRole.REVIEWER, {
         email,
         name,
         faculty,
         affiliation,
-        password: generatedPassword,
-        role: UserRole.REVIEWER,
-        credentialsSent: true,
-        credentialsSentAt: new Date(),
-        isActive: true,
-        invitationStatus: 'added',
       });
-
-      logger.info(`Reviewer profile manually created for: ${email}`);
-
-      // Send login credentials to the reviewer
-      await emailService.sendReviewerCredentialsEmail(
-        email,
-        name,
-        generatedPassword
-      );
-      logger.info(`Login credentials sent to reviewer: ${email}`);
+      logger.info(`Reviewer profile added for: ${email}`);
 
       res.status(201).json({
         success: true,
@@ -241,7 +178,7 @@ class ReviewerController {
 
       // Base query to filter only reviewers
       const query: any = {
-        role: UserRole.REVIEWER, // Add this filter for reviewers only
+        roles: UserRole.REVIEWER, // Add this filter for reviewers only
       };
 
       // Apply additional filters if provided
@@ -334,7 +271,7 @@ class ReviewerController {
 
       const reviewer = await User.findOne({
         _id: id,
-        role: UserRole.REVIEWER,
+        roles: UserRole.REVIEWER,
       });
       if (!reviewer) {
         throw new NotFoundError('Reviewer not found');
@@ -415,7 +352,7 @@ class ReviewerController {
         );
       }
 
-      await User.findByIdAndDelete(id);
+      await removeRole(reviewer, UserRole.REVIEWER);
       logger.info(`Admin ${user._id} deleted reviewer ${id}`);
 
       res.status(200).json({
@@ -439,7 +376,7 @@ class ReviewerController {
       // Update expired invitations
       await User.updateMany(
         {
-          role: UserRole.REVIEWER,
+          roles: UserRole.REVIEWER,
           invitationStatus: 'pending',
           inviteTokenExpires: { $lt: new Date() },
         },
@@ -447,7 +384,7 @@ class ReviewerController {
       );
 
       const invitations = await User.find({
-        role: UserRole.REVIEWER,
+        roles: UserRole.REVIEWER,
         invitationStatus: { $in: ['pending', 'expired', 'accepted', 'added'] },
       }).select(
         '_id email assignedFaculty assignedReviews inviteTokenExpires createdAt invitationStatus phoneNumber areaOfSpecialization'

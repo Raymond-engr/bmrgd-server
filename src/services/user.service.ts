@@ -1,3 +1,4 @@
+import { addRole, hasRole } from './account.service';
 import User, { UserRole } from '../model/user.model';
 import { Types } from 'mongoose';
 import logger from '../utils/logger';
@@ -35,6 +36,11 @@ class UserService {
         `New user created with email: ${email} and associated with manuscript.`
       );
     } else {
+      // Someone who reviews or edits can also be an author
+      if (!hasRole(user, UserRole.AUTHOR)) {
+        addRole(user, UserRole.AUTHOR);
+        await user.save({ validateModifiedOnly: true });
+      }
       // Anyone can submit under an email, so only fill a number that is missing
       if (phoneNumber && !user.phoneNumber) {
         user.phoneNumber = phoneNumber;

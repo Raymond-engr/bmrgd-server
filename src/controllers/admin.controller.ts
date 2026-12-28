@@ -616,7 +616,7 @@ class AdminController {
       if (isMinorRevision) {
         // Assign to admin for minor revision
         const admin = await User.findOne({
-          role: 'admin',
+          roles: 'admin',
           isActive: true,
         });
         if (admin) {
@@ -802,7 +802,7 @@ class AdminController {
       // Also search for users (authors) and get their manuscripts
       const users = await User.find({
         $or: [{ name: searchRegex }, { email: searchRegex }],
-        role: 'author',
+        roles: 'author',
       })
         .select('_id name email assignedFaculty')
         .limit(parseInt(limit as string, 10))

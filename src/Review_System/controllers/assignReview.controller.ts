@@ -124,7 +124,7 @@ class AssignReviewController {
           {
             $match: {
               assignedFaculty: { $in: eligibleFaculties },
-              role: UserRole.REVIEWER, // No admins in automatic assignment
+              roles: UserRole.REVIEWER, // No admins in automatic assignment
               isActive: true,
               invitationStatus: { $in: ['accepted', 'added'] },
               _id: { $nin: existingReviewerIds },
@@ -281,7 +281,7 @@ class AssignReviewController {
 
     // Eligible reviewers (non-admins)
     const eligibleReviewers = await User.find({
-      role: UserRole.REVIEWER,
+      roles: UserRole.REVIEWER,
       isActive: true,
       assignedFaculty: { $in: eligibleFaculties },
       _id: { $nin: existingReviewerIds },
@@ -289,7 +289,7 @@ class AssignReviewController {
 
     // Admins can also be manually assigned
     const adminReviewers = await User.find({
-      role: UserRole.ADMIN,
+      roles: UserRole.ADMIN,
       isActive: true,
       _id: { $nin: existingReviewerIds },
     }).select('name email faculty phoneNumber areaOfSpecialization');

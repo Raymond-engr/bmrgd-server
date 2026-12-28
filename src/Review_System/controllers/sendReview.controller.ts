@@ -1,10 +1,11 @@
+import { grantSignIn } from '../../services/account.service';
 import { Request, Response } from 'express';
 import { Types } from 'mongoose';
 import Manuscript, {
   ManuscriptStatus,
 } from '../../Manuscript_Submission/models/manuscript.model';
 import Review, { ReviewStatus, ReviewType } from '../models/review.model';
-import { IUser } from '../../model/user.model';
+import { IUser, UserRole } from '../../model/user.model';
 import {
   NotFoundError,
   BadRequestError,
@@ -13,7 +14,6 @@ import {
 import asyncHandler from '../../utils/asyncHandler';
 import logger from '../../utils/logger';
 import emailService from '../../services/email.service';
-import generateSecurePassword from '../../utils/passwordGenerator';
 
 class SendReviewController {
   sendReviewToAuthor = asyncHandler(
@@ -90,19 +90,8 @@ class SendReviewController {
 
       // Credentials first, then the review notification (per spec)
       if (!submitter.credentialsSent) {
-        const generatedPassword = generateSecurePassword();
-        submitter.password = generatedPassword;
-        submitter.isActive = true;
-        submitter.credentialsSent = true;
-        submitter.credentialsSentAt = new Date();
-        await submitter.save();
-
         try {
-          await emailService.sendAuthorCredentialsEmail(
-            submitter.email,
-            submitter.name,
-            generatedPassword
-          );
+          await grantSignIn(submitter._id, UserRole.AUTHOR);
         } catch (error) {
           logger.error(
             'Failed to send author credentials before review notification:',

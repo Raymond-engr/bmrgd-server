@@ -13,7 +13,11 @@ export interface IUser extends Document {
   name: string;
   email: string;
   password?: string;
-  role: UserRole;
+  role: UserRole; // The first role the account had
+  roles: UserRole[];
+  sessionVersion: number; // Raised to end every session
+  resetTokenHash?: string;
+  resetTokenExpires?: Date;
   faculty: string;
   assignedFaculty?: string;
   affiliation: string;
@@ -62,6 +66,10 @@ const UserSchema: Schema<IUser> = new Schema(
       enum: Object.values(UserRole),
       default: UserRole.AUTHOR,
     },
+    roles: [{ type: String, enum: Object.values(UserRole) }],
+    sessionVersion: { type: Number, default: 0 },
+    resetTokenHash: { type: String, select: false },
+    resetTokenExpires: { type: Date, select: false },
     faculty: {
       type: String,
       trim: true,
@@ -154,7 +162,14 @@ const UserSchema: Schema<IUser> = new Schema(
 // Indexes for performance optimization
 UserSchema.index({ email: 1 }, { unique: true });
 UserSchema.index({ role: 1, isActive: 1 });
+UserSchema.index({ roles: 1, isActive: 1 });
 UserSchema.index({ role: 1, faculty: 1, isActive: 1 }); // For reviewer assignment
+
+UserSchema.pre<IUser>('validate', function (next) {
+  // eslint-disable-next-line no-invalid-this -- mongoose binds the document
+  if (!this.roles?.length) this.roles = [this.role];
+  next();
+});
 
 UserSchema.pre<IUser>('save', async function (next) {
   if (this.password && this.isModified('password')) {

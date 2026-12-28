@@ -97,7 +97,7 @@ class ReassignReviewController {
         );
 
         const eligibleReviewers = await User.find({
-          role: UserRole.REVIEWER,
+          roles: UserRole.REVIEWER,
           isActive: true,
           assignedFaculty: { $in: eligibleFaculties },
           _id: { $nin: existingReviewerIds },
@@ -166,13 +166,13 @@ class ReassignReviewController {
       await Review.find({ manuscript: manuscriptId })
     ).map((r) => r.reviewer);
     const eligibleReviewers = await User.find({
-      role: UserRole.REVIEWER,
+      roles: UserRole.REVIEWER,
       isActive: true,
       assignedFaculty: { $in: eligibleFaculties },
       _id: { $nin: existingReviewerIds },
     });
     const adminReviewers = await User.find({
-      role: UserRole.ADMIN,
+      roles: UserRole.ADMIN,
       isActive: true,
       _id: { $nin: existingReviewerIds },
     });
@@ -230,7 +230,7 @@ class ReassignReviewController {
 
         // Add admin
         const admin: IUser | null = await User.findOne({
-          role: UserRole.ADMIN,
+          roles: UserRole.ADMIN,
           isActive: true,
         });
         if (admin) {
@@ -299,14 +299,14 @@ class ReassignReviewController {
         ).map((r) => r.reviewer);
 
         const eligibleReviewers = await User.find({
-          role: UserRole.REVIEWER,
+          roles: UserRole.REVIEWER,
           isActive: true,
           assignedFaculty: { $in: eligibleFaculties },
           _id: { $nin: existingReviewerIds },
         });
 
         const adminReviewers = await User.find({
-          role: UserRole.ADMIN,
+          roles: UserRole.ADMIN,
           isActive: true,
           _id: { $nin: existingReviewerIds },
         });

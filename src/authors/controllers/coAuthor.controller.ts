@@ -13,7 +13,15 @@ class CoAuthorController {
 
     const incompleteCoAuthor = await IncompleteCoAuthor.findById(id);
 
-    if (!incompleteCoAuthor) {
+    // Only the paper's submitter. Anyone else gets the same answer as for an
+    // unknown id.
+    const owns =
+      incompleteCoAuthor &&
+      (await Manuscript.exists({
+        _id: incompleteCoAuthor.manuscript,
+        submitter: (req as any).user.id,
+      }));
+    if (!incompleteCoAuthor || !owns) {
       throw new NotFoundError('Incomplete co-author not found');
     }
 
@@ -42,11 +50,14 @@ class CoAuthorController {
         incompleteCoAuthor.orcid
       );
 
-      // Add the new user to the manuscript's coAuthors array
-      await Manuscript.findByIdAndUpdate(incompleteCoAuthor.manuscript, {
-        $push: { coAuthors: coAuthorId },
-        $pull: { incompleteCoAuthors: incompleteCoAuthor._id },
-      });
+      // A revision shares the record with the paper it replaces, so update both
+      await Manuscript.updateMany(
+        { incompleteCoAuthors: incompleteCoAuthor._id },
+        {
+          $addToSet: { coAuthors: coAuthorId },
+          $pull: { incompleteCoAuthors: incompleteCoAuthor._id },
+        }
+      );
 
       // Delete the incomplete co-author record
       await IncompleteCoAuthor.findByIdAndDelete(id);
@@ -68,7 +79,10 @@ class CoAuthorController {
   getCoAuthors = asyncHandler(async (req: Request, res: Response) => {
     const { manuscriptId } = req.params;
 
-    const manuscript = await Manuscript.findById(manuscriptId)
+    const manuscript = await Manuscript.findOne({
+      _id: manuscriptId,
+      submitter: (req as any).user.id,
+    })
       .populate('coAuthors', 'name email faculty affiliation orcid')
       .populate('incompleteCoAuthors', 'name email faculty affiliation orcid');
 

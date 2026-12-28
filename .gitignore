@@ -29,3 +29,6 @@ dist-ssr
 src/uploads/**
 !src/uploads/**/
 !src/uploads/**/.gitkeep
+
+# copyright forms and authors' original files
+private-uploads/

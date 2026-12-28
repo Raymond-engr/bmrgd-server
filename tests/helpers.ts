@@ -45,7 +45,11 @@ export async function startApp() {
   const tokenService = (await import('../src/services/token.service')).default;
   const User = (await import('../src/model/user.model')).default;
 
-  emailService.sendManuscriptStatusUpdateEmail = async () => undefined;
+  // Keep every message here instead of sending it
+  const mail: { to: string; subject: string; html: string }[] = [];
+  (emailService as any).transporter.sendMail = async (message: any) => {
+    mail.push(message);
+  };
 
   const server: Server = app.listen(0);
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
@@ -91,5 +95,5 @@ export async function startApp() {
     await mongo.stop();
   };
 
-  return { call, stop, User };
+  return { call, stop, User, mail, base, accessToken, tokenService };
 }

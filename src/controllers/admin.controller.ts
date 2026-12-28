@@ -1,4 +1,5 @@
 /* eslint-disable max-lines */
+import { adminFileUrl, moveToPrivate } from '../utils/manuscriptFiles';
 import { Request, Response } from 'express';
 import Manuscript, {
   ManuscriptStatus,
@@ -213,6 +214,9 @@ class AdminController {
           {
             $project: {
               _id: 1,
+              manuscriptNumber: 1,
+              articleType: 1,
+              copyrightForm: 1,
               title: 1,
               status: 1,
               createdAt: 1,
@@ -221,6 +225,7 @@ class AdminController {
                 name: '$submitterData.name',
                 email: '$submitterData.email',
                 assignedFaculty: '$submitterData.assignedFaculty',
+                phoneNumber: '$submitterData.phoneNumber',
               },
               assignedReviewerCount: { $size: '$reviews' },
               isReviewProcessCompleted: 1,
@@ -262,6 +267,9 @@ class AdminController {
           {
             $project: {
               _id: 1,
+              manuscriptNumber: 1,
+              articleType: 1,
+              copyrightForm: 1,
               title: 1,
               status: 1,
               createdAt: 1,
@@ -273,6 +281,7 @@ class AdminController {
                 name: '$submitterData.name',
                 email: '$submitterData.email',
                 assignedFaculty: '$submitterData.assignedFaculty',
+                phoneNumber: '$submitterData.phoneNumber',
               },
               assignedReviewerCount: { $size: '$reviews' },
               isReviewProcessCompleted: 1,
@@ -331,7 +340,7 @@ class AdminController {
 
       const manuscript = await Manuscript.findById(id).populate(
         'submitter coAuthors',
-        'name email assignedFaculty faculty institution'
+        'name email assignedFaculty faculty affiliation phoneNumber'
       );
 
       if (!manuscript) {
@@ -423,8 +432,14 @@ class AdminController {
         return;
       }
 
-      // Move the old file path to originPdfFile and update the pdfFile with the new path
-      manuscript.originPdfFile = manuscript.pdfFile;
+      // The first upload is the author's original. Take it off the web and keep it.
+      if (!manuscript.originPdfFile) {
+        manuscript.originPdfName = await moveToPrivate(manuscript.pdfFile);
+        manuscript.originPdfFile = manuscript.pdfFile;
+        if (manuscript.originPdfName) {
+          manuscript.originPdfFile = adminFileUrl(id, 'original');
+        }
+      }
       const pdfFile = `${
         process.env.API_URL || 'http://localhost:3000'
       }/uploads/documents/${req.file.filename}`;
@@ -574,9 +589,15 @@ class AdminController {
         throw new NotFoundError('Manuscript not found');
       }
 
-      // Move the old revised file path to originRevisedPdfFile
-      if (manuscript.revisedPdfFile) {
+      // Take the author's revised file off the web and keep it
+      if (manuscript.revisedPdfFile && !manuscript.originRevisedPdfFile) {
+        manuscript.originRevisedPdfName = await moveToPrivate(
+          manuscript.revisedPdfFile
+        );
         manuscript.originRevisedPdfFile = manuscript.revisedPdfFile;
+        if (manuscript.originRevisedPdfName) {
+          manuscript.originRevisedPdfFile = adminFileUrl(id, 'original?version=revised');
+        }
       }
 
       const pdfFile = `${
@@ -719,7 +740,8 @@ class AdminController {
             submitter.name,
             manuscript.title,
             manuscript.isArchived,
-            manuscript.isArchived ? manuscript.archiveReason : manuscript.unarchiveReason
+            manuscript.isArchived ? manuscript.archiveReason : manuscript.unarchiveReason,
+            manuscript.manuscriptNumber
           );
         } catch (error) {
           logger.error(
@@ -769,12 +791,12 @@ class AdminController {
 
       // Search in manuscripts (title) and populate submitter info
       const manuscripts = await Manuscript.find({
-        $or: [{ title: searchRegex }],
+        $or: [{ title: searchRegex }, { manuscriptNumber: searchRegex }],
         isArchived: false,
       })
-        .populate('submitter', 'name email assignedFaculty')
+        .populate('submitter', 'name email assignedFaculty phoneNumber')
         .limit(parseInt(limit as string, 10))
-        .select('_id title status createdAt submitter')
+        .select('_id manuscriptNumber title status createdAt submitter')
         .lean();
 
       // Also search for users (authors) and get their manuscripts
@@ -791,8 +813,8 @@ class AdminController {
         submitter: { $in: users.map((u) => u._id) },
         isArchived: false,
       })
-        .populate('submitter', 'name email assignedFaculty')
-        .select('_id title status createdAt submitter')
+        .populate('submitter', 'name email assignedFaculty phoneNumber')
+        .select('_id manuscriptNumber title status createdAt submitter')
         .limit(parseInt(limit as string, 10))
         .lean();
 

@@ -21,6 +21,19 @@ import {
 
 validateEnv();
 
+function numberedSubject(subject: string, number?: string): string {
+  if (!number) return subject;
+  return `${subject} (${number})`;
+}
+
+function numberedBody(html: string, number?: string): string {
+  if (!number) return html;
+  return html.replace(
+    /<div class="content">/,
+    `$&\n        <p>Manuscript number: <strong>${number}</strong></p>`
+  );
+}
+
 class EmailService {
   private transporter: Transporter;
   private frontendUrl: string;
@@ -74,7 +87,8 @@ class EmailService {
     to: string,
     name: string,
     manuscriptTitle: string,
-    isRevision = false
+    isRevision = false,
+    manuscriptNumber?: string
   ): Promise<void> {
     const subject = isRevision
       ? 'Confirmation of Manuscript Revision'
@@ -85,12 +99,15 @@ class EmailService {
       await this.transporter.sendMail({
         from: this.emailFrom,
         to,
-        subject,
-        html: submissionConfirmationTemplate(
-          name,
-          manuscriptTitle,
-          loginUrl,
-          isRevision
+        subject: numberedSubject(subject, manuscriptNumber),
+        html: numberedBody(
+          submissionConfirmationTemplate(
+            name,
+            manuscriptTitle,
+            loginUrl,
+            isRevision
+          ),
+          manuscriptNumber
         ),
       });
       logger.info(`Submission confirmation email sent to: ${to}`);
@@ -108,19 +125,26 @@ class EmailService {
     name: string,
     projectTitle: string,
     status: ManuscriptStatus,
-    feedbackComments?: string
+    feedbackComments?: string,
+    manuscriptNumber?: string
   ): Promise<void> {
     try {
       await this.transporter.sendMail({
         from: this.emailFrom,
         to: to,
-        subject: this.getManuscriptStatusUpdateSubject(status, projectTitle),
-        html: manuscriptStatusUpdateTemplate(
-          name,
-          projectTitle,
-          status,
-          undefined,
-          feedbackComments
+        subject: numberedSubject(
+          this.getManuscriptStatusUpdateSubject(status, projectTitle),
+          manuscriptNumber
+        ),
+        html: numberedBody(
+          manuscriptStatusUpdateTemplate(
+            name,
+            projectTitle,
+            status,
+            undefined,
+            feedbackComments
+          ),
+          manuscriptNumber
         ),
       });
       logger.info(
@@ -364,7 +388,8 @@ class EmailService {
     name: string,
     manuscriptTitle: string,
     isArchived: boolean,
-    reason?: string
+    reason?: string,
+    manuscriptNumber?: string
   ): Promise<void> {
     const subject = isArchived
       ? `Your Manuscript "${manuscriptTitle}" Has Been Archived`
@@ -374,12 +399,15 @@ class EmailService {
       await this.transporter.sendMail({
         from: this.emailFrom,
         to,
-        subject,
-        html: manuscriptArchiveNotificationTemplate(
-          name,
-          manuscriptTitle,
-          isArchived,
-          reason
+        subject: numberedSubject(subject, manuscriptNumber),
+        html: numberedBody(
+          manuscriptArchiveNotificationTemplate(
+            name,
+            manuscriptTitle,
+            isArchived,
+            reason
+          ),
+          manuscriptNumber
         ),
       });
       logger.info(
@@ -435,19 +463,26 @@ class EmailService {
     to: string,
     name: string,
     manuscriptTitle: string,
-    allowRevision: boolean
+    allowRevision: boolean,
+    manuscriptNumber?: string
   ): Promise<void> {
     const loginUrl = `${this.frontendUrl}/author/login`;
     try {
       await this.transporter.sendMail({
         from: this.emailFrom,
         to,
-        subject: `Review Available for "${manuscriptTitle}"`,
-        html: reviewCommunicatedTemplate(
-          name,
-          manuscriptTitle,
-          loginUrl,
-          allowRevision
+        subject: numberedSubject(
+          `Review Available for "${manuscriptTitle}"`,
+          manuscriptNumber
+        ),
+        html: numberedBody(
+          reviewCommunicatedTemplate(
+            name,
+            manuscriptTitle,
+            loginUrl,
+            allowRevision
+          ),
+          manuscriptNumber
         ),
       });
       logger.info(`Review communicated email sent to: ${to}`);

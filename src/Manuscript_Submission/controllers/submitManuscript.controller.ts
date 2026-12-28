@@ -1,3 +1,6 @@
+/* global Express */
+import { nextManuscriptNumber } from '../models/manuscriptNumber';
+import { adminFileUrl } from '../../utils/manuscriptFiles';
 import { Request, Response } from 'express';
 import Manuscript, { ManuscriptStatus } from '../models/manuscript.model';
 import asyncHandler from '../../utils/asyncHandler';
@@ -15,6 +18,7 @@ interface IManuscriptRequest {
   submitter: {
     name: string;
     email: string;
+    phoneNumber: string;
     faculty: string;
     affiliation: string;
     orcid?: string;
@@ -41,7 +45,14 @@ class SubmitController {
       req: Request<{}, {}, any>,
       res: Response<IManuscriptResponse>
     ): Promise<void> => {
-      const { title, abstract, keywords, submitter, coAuthors } = req.body;
+      const {
+        articleType,
+        title,
+        abstract,
+        keywords,
+        submitter,
+        coAuthors,
+      } = req.body;
 
       // Validate required fields
       if (!title || !abstract || !keywords || !submitter) {
@@ -53,10 +64,13 @@ class SubmitController {
         return;
       }
 
-      if (!req.file) {
+      const files = (req.files || {}) as Record<string, Express.Multer.File[]>;
+      const manuscriptFile = files.manuscriptFile?.[0];
+      const copyrightForm = files.copyrightForm?.[0];
+      if (!manuscriptFile || !copyrightForm) {
         res.status(400).json({
           success: false,
-          message: 'Manuscript PDF file is required.',
+          message: 'The manuscript and the signed copyright form are required.',
         });
         return;
       }
@@ -83,7 +97,8 @@ class SubmitController {
         submitter.faculty,
         submitter.affiliation,
         manuscriptId as Types.ObjectId,
-        submitter.orcid
+        submitter.orcid || undefined,
+        submitter.phoneNumber
       );
 
       // Process co-authors
@@ -100,20 +115,15 @@ class SubmitController {
             return;
           }
 
-          // Check if co-author is complete
-          if (
-            coAuthor.email &&
-            coAuthor.name &&
-            coAuthor.faculty &&
-            coAuthor.affiliation
-          ) {
+          // The form gives no co-author department, so a name and email is enough
+          if (coAuthor.email && coAuthor.name) {
             const coAuthorId = await userService.findOrCreateUser(
               coAuthor.email,
               coAuthor.name,
               coAuthor.faculty,
               coAuthor.affiliation,
               manuscriptId as Types.ObjectId,
-              coAuthor.orcid
+              coAuthor.orcid || undefined
             );
             coAuthorIds.push(coAuthorId);
           } else {
@@ -130,10 +140,16 @@ class SubmitController {
       }
 
       // Create and save the new manuscript
-      const pdfFile = `${process.env.API_URL || 'http://localhost:3000'}/uploads/documents/${req.file.filename}`;
+      const pdfFile = `${process.env.API_URL || 'http://localhost:3000'}/uploads/documents/${manuscriptFile.filename}`;
+
+      const manuscriptNumber = await nextManuscriptNumber();
 
       const newManuscript = new Manuscript({
         _id: manuscriptId,
+        manuscriptNumber,
+        articleType,
+        copyrightForm: adminFileUrl(manuscriptId, 'copyright-form'),
+        copyrightFormName: copyrightForm.filename,
         title,
         abstract,
         keywords,
@@ -141,9 +157,9 @@ class SubmitController {
         coAuthors: coAuthorIds,
         incompleteCoAuthors: incompleteCoAuthorIds,
         pdfFile,
-        originalFilename: req.file.originalname,
-        fileSize: req.file.size,
-        fileType: req.file.mimetype,
+        originalFilename: manuscriptFile.originalname,
+        fileSize: manuscriptFile.size,
+        fileType: manuscriptFile.mimetype,
       });
 
       await newManuscript.save();
@@ -154,7 +170,9 @@ class SubmitController {
           await emailService.sendSubmissionConfirmationEmail(
             submitter.email,
             submitter.name,
-            title
+            title,
+            false,
+            manuscriptNumber
           );
         } catch (error) {
           logger.error(
@@ -168,9 +186,11 @@ class SubmitController {
 
       res.status(201).json({
         success: true,
-        message:
-          'Manuscript submitted successfully and is under review. You will receive your login credentials within 24 hours.',
-        data: { manuscriptId: (manuscriptId as any).toString() },
+        message: 'Manuscript submitted successfully.',
+        data: {
+          manuscriptId: (manuscriptId as any).toString(),
+          manuscriptNumber,
+        },
       });
     }
   );

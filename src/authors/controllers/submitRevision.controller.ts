@@ -1,3 +1,5 @@
+import { revisionNumber } from '../../Manuscript_Submission/models/manuscriptNumber';
+import { adminFileUrl } from '../../utils/manuscriptFiles';
 import { Request, Response } from 'express';
 import { Types } from 'mongoose';
 import Manuscript, {
@@ -54,7 +56,19 @@ class SubmitRevisionController {
         process.env.API_URL || 'http://localhost:3000'
       }/uploads/documents/${req.file.filename}`;
 
+      // The number moves to the revision, with -R1, -R2 added
+      const newId = new Types.ObjectId();
+      const { copyrightFormName } = (await Manuscript.findById(id).select(
+        '+copyrightFormName'
+      ))!;
+
       const newManuscript = new Manuscript({
+        _id: newId,
+        manuscriptNumber: revisionNumber(original.manuscriptNumber),
+        articleType: original.articleType,
+        copyrightForm:
+          copyrightFormName && adminFileUrl(newId, 'copyright-form'),
+        copyrightFormName,
         title: title || original.title,
         abstract: abstract || original.abstract,
         keywords: keywords || original.keywords,
@@ -116,7 +130,8 @@ class SubmitRevisionController {
           (original.submitter as any).email,
           (original.submitter as any).name,
           newManuscript.title,
-          true
+          true,
+          newManuscript.manuscriptNumber
         );
       } catch (error) {
         logger.error('Failed to send revision confirmation email:', error);
@@ -131,6 +146,7 @@ class SubmitRevisionController {
         message: 'Revision submitted successfully and sent for re-review.',
         data: {
           manuscriptId: (newManuscript._id as Types.ObjectId).toString(),
+          manuscriptNumber: newManuscript.manuscriptNumber,
         },
       });
     }

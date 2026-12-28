@@ -37,3 +37,32 @@ filled once submission sends it (phase 2).
 ### Approval
 Approving, normally or by override, now creates an unpublished article with no `volume` or `issue`. Both are set at
 publishing, so anything listing pending papers must allow for them being absent.
+
+## Submission (phase 2)
+
+### Manuscript data
+Admin list, search and detail now carry:
+
+| Field | Note |
+|---|---|
+| `manuscriptNumber` | `BMRGD-2026-0001`. Revisions add `-R1`, `-R2`. Search matches it |
+| `articleType` | As on articles |
+| `submitter.phoneNumber` | Only filled from a submission if the account had none |
+| `copyrightForm` | A signed-in admin URL, not a public file |
+| `originPdfFile`, `originRevisedPdfFile` | Once an edited copy is uploaded, a signed-in admin URL |
+
+### Signed-in downloads (new, admin)
+`GET /admin/manuscripts/:id/copyright-form`, `GET /admin/manuscripts/:id/original` and
+`GET /admin/manuscripts/:id/original?version=revised` return the file as an attachment. 404 if there is none.
+They need the `Authorization` header, so **a plain link gets 401**: fetch them as a blob.
+
+### Edited copies
+`PUT /admin/manuscripts/:id/edit` moves the author's first upload off the web and keeps it. Later edits replace the
+copy and leave that original alone.
+
+### Uploads
+Revision and admin edit uploads accept `.doc` as well as `.docx`. A wrong type answers 400.
+
+### Co-authors
+A co-author with a name and an email is added to the paper. One without an email is kept in `incompleteCoAuthors`
+and **does not appear on the published article** until completed before approval.

@@ -126,7 +126,8 @@ class SendReviewController {
           submitter.email,
           submitter.name,
           manuscript.title,
-          !!allowRevision
+          !!allowRevision,
+          manuscript.manuscriptNumber
         );
       } catch (error) {
         logger.error('Failed to send review communicated email:', error);

@@ -207,7 +207,9 @@ class DecisionsController {
           submitter.email,
           submitter.name,
           manuscript.title,
-          manuscript.status
+          manuscript.status,
+          undefined,
+          manuscript.manuscriptNumber
         );
       } catch (error) {
         logger.error(

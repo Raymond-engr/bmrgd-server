@@ -54,7 +54,7 @@ const errorHandler = (
   if ((err as MulterError).code === 'LIMIT_FILE_SIZE') {
     error.statusCode = 400;
     error.status = 'fail';
-    error.message = 'File too large. Maximum size is 3MB.';
+    error.message = 'That file is too large. The limit is 10 MB.';
     error.isOperational = true;
   }
 

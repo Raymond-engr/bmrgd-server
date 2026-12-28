@@ -13,7 +13,8 @@ class UserService {
     faculty: string,
     affiliation: string,
     manuscriptId: Types.ObjectId,
-    orcid?: string
+    orcid?: string,
+    phoneNumber?: string
   ): Promise<Types.ObjectId> => {
     let user = await User.findOne({ email });
 
@@ -24,6 +25,7 @@ class UserService {
         faculty,
         affiliation,
         orcid,
+        phoneNumber,
         role: UserRole.AUTHOR,
         invitationStatus: 'none',
         manuscripts: [manuscriptId],
@@ -33,6 +35,11 @@ class UserService {
         `New user created with email: ${email} and associated with manuscript.`
       );
     } else {
+      // Anyone can submit under an email, so only fill a number that is missing
+      if (phoneNumber && !user.phoneNumber) {
+        user.phoneNumber = phoneNumber;
+        await user.save();
+      }
       // Add manuscript to existing user's list if not already present
       if (user.manuscripts && !user.manuscripts.includes(manuscriptId)) {
         user.manuscripts.push(manuscriptId);

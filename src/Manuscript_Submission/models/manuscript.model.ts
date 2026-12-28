@@ -42,6 +42,11 @@ export interface IManuscript extends Document {
 
   // Authorship
   articleType?: ArticleType;
+  manuscriptNumber?: string;
+  copyrightForm?: string; // Admin download URL
+  copyrightFormName?: string; // File name in the private folder
+  originPdfName?: string;
+  originRevisedPdfName?: string;
   submitter: Types.ObjectId; // Reference to User (primary author)
   coAuthors: Types.ObjectId[]; // Co-authors who are also users or will be users as they'll be created as users upon submission
   incompleteCoAuthors: Types.ObjectId[]; // Co-authors with incomplete information
@@ -143,6 +148,16 @@ const ManuscriptSchema: Schema<IManuscript> = new Schema(
       type: String,
       enum: Object.values(ArticleType),
     },
+
+    manuscriptNumber: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
+    copyrightForm: String,
+    copyrightFormName: { type: String, select: false },
+    originPdfName: { type: String, select: false },
+    originRevisedPdfName: { type: String, select: false },
 
     // Authorship
     submitter: {

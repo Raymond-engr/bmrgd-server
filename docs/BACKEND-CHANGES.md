@@ -19,13 +19,13 @@ This file is about behaviour. Tick a box when it is built and tested. Paths are 
 - [x] Public article responses include every co-author's email. Return an email for the main author only.
 
 ## Phase 2: submission
-- [ ] Follow "Submit a paper" in API-CONTRACT.md: copyright form, paper type, phone, optional ORCID, .doc files, limits.
-- [ ] `manuscriptNumber`: `BMRGD-YYYY-NNNN`, counted per year with an atomic counter. A revision keeps its number and adds
+- [x] Follow "Submit a paper" in API-CONTRACT.md: copyright form, paper type, phone, optional ORCID, .doc files, limits.
+- [x] `manuscriptNumber`: `BMRGD-YYYY-NNNN`, counted per year with an atomic counter. A revision keeps its number and adds
   `-R1`, `-R2`. Put it in the response, every email to the author, admin search and the dashboards' data.
-- [ ] Stored file names contain the uploaded name, which can name the author. Name files by number or random id.
-- [ ] Everything in `/uploads` is public. Keep copyright forms and originals in a private folder, and serve them through
+- [x] Stored file names contain the uploaded name, which can name the author. Name files by number or random id.
+- [x] Everything in `/uploads` is public. Keep copyright forms and originals in a private folder, and serve them through
   signed-in admin routes such as `GET /admin/manuscripts/:id/copyright-form` and `/original`.
-- [ ] The confirmation must not promise sign-in details "within 24 hours". The editors send them when they choose.
+- [x] The confirmation must not promise sign-in details "within 24 hours". The editors send them when they choose.
 
 ## Phase 3: accounts
 - [ ] One account, several roles. Add `roles: UserRole[]`, filled from `role` for existing users. `role` in the token is the

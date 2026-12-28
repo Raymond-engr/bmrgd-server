@@ -1,3 +1,4 @@
+import { revisionNumber } from '../../Manuscript_Submission/models/manuscriptNumber';
 import { Request, Response } from 'express';
 import User, { UserRole } from '../../model/user.model';
 import Manuscript, {
@@ -95,6 +96,11 @@ class ReviseController {
 
       // Update the original manuscript with revised PDF
       originalManuscript.revisedPdfFile = pdfFile;
+      originalManuscript.manuscriptNumber = revisionNumber(
+        originalManuscript.manuscriptNumber
+      );
+      // A new upload has no edited copy yet
+      originalManuscript.originRevisedPdfFile = undefined;
       originalManuscript.title = title;
       originalManuscript.abstract = abstract;
       originalManuscript.keywords = keywords;
@@ -148,7 +154,8 @@ class ReviseController {
           submitter.email,
           submitter.name,
           title,
-          true
+          true,
+          originalManuscript.manuscriptNumber
         );
       } catch (error) {
         logger.error(
@@ -166,6 +173,7 @@ class ReviseController {
           manuscriptId: (
             originalManuscript._id as mongoose.Types.ObjectId
           ).toString(),
+          manuscriptNumber: originalManuscript.manuscriptNumber,
         },
       });
     }

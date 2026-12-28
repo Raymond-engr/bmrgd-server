@@ -92,7 +92,6 @@ export async function startApp() {
     server.closeAllConnections();
     server.close();
     await agenda.stop();
-    await agenda.close({ force: true }).catch(() => undefined);
     await mongoose.disconnect();
     await mongo.stop();
   };

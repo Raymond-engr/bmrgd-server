@@ -1,4 +1,5 @@
-import Agenda, { Job } from 'agenda';
+import { Agenda, Job } from 'agenda';
+import { MongoBackend } from '@agendajs/mongo-backend';
 import Article from '../Articles/model/article.model';
 import FailedJob, { JobType } from '../Publication/models/failedJob.model';
 import EmailSubscriber from '../Publication/models/emailSubscriber.model';
@@ -19,7 +20,10 @@ if (!mongoConnectionString) {
 }
 
 const agenda = new Agenda({
-  db: { address: mongoConnectionString, collection: 'agendaJobs' },
+  backend: new MongoBackend({
+    address: mongoConnectionString,
+    collection: 'agendaJobs',
+  }),
   processEvery: '30 seconds',
   maxConcurrency: 5,
 });
@@ -29,7 +33,6 @@ const agenda = new Agenda({
 // Main publication job - coordinates all sub-jobs
 agenda.define(
   'publish-article',
-  { priority: 10, concurrency: 2 },
   async (job: Job<{ articleId: string; pdfPath: string }>) => {
     const { articleId, pdfPath } = job.attrs.data;
 
@@ -48,13 +51,13 @@ agenda.define(
     await agenda.now('send-publication-notification', { articleId });
 
     logger.info(`All publication jobs scheduled for article ${articleId}`);
-  }
+  },
+  { priority: 10, concurrency: 2 }
 );
 
 // DOI Registration Job
 agenda.define(
   'register-doi',
-  { priority: 10, concurrency: 1 },
   async (
     job: Job<{ articleId: string; pdfPath: string; failedJobId?: string }>
   ) => {
@@ -147,13 +150,13 @@ agenda.define(
 
       throw error;
     }
-  }
+  },
+  { priority: 10, concurrency: 1 }
 );
 
 // Indexing Metadata Generation Job
 agenda.define(
   'generate-indexing-metadata',
-  { priority: 0, concurrency: 3 },
   async (job: Job<{ articleId: string; failedJobId?: string }>) => {
     const { articleId, failedJobId } = job.attrs.data;
 
@@ -239,13 +242,13 @@ agenda.define(
 
       throw error;
     }
-  }
+  },
+  { priority: 0, concurrency: 3 }
 );
 
 // Internet Archive Preservation Job
 agenda.define(
   'upload-to-archive',
-  { priority: -10, concurrency: 1 },
   async (
     job: Job<{ articleId: string; pdfPath: string; failedJobId?: string }>
   ) => {
@@ -315,13 +318,13 @@ agenda.define(
 
       throw error;
     }
-  }
+  },
+  { priority: -10, concurrency: 1 }
 );
 
 // Email Notification Job - IDEMPOTENT HANDLER
 agenda.define(
   'send-publication-notification',
-  { priority: 0, concurrency: 2 },
   async (job: Job<{ articleId: string; failedJobId?: string }>) => {
     const { articleId, failedJobId } = job.attrs.data;
     const { v4: uuidv4 } = require('uuid');
@@ -470,7 +473,8 @@ agenda.define(
 
       throw error;
     }
-  }
+  },
+  { priority: 0, concurrency: 2 }
 );
 
 export default agenda;

@@ -87,7 +87,20 @@ is against, the other decisions are in favour. `tally` is on `GET /admin/decisio
 `recommendation` is `publishable`, `not_publishable`, or `null` while reviews are missing or evenly split. Nothing
 starts a reconciliation review now. `hasDiscrepancy` and `withDiscrepancy` mean an even split.
 
+### Sending reviews
+`POST /admin/manuscript-reviews/:id/send-review` is how the editor asks for a revision.
+```json
+{ "allowRevision": true, "revisionType": "minor", "commentsForAuthor": "...", "reviewerIds": ["..."] }
+```
+`commentsForAuthor` is what the author gets: **let the editor edit it, even with one review**. Send it each time. It is
+required with more than one review, as is `reviewerIds`. `revisionType` is `minor` or `major`. The paper stays
+`review_communicated`; show `revisionType` to the author.
+
 ### Revisions
+The author can upload one while the paper is `minor_revision` or `major_revision`, or `review_communicated` with
+revision allowed. A decision or override chooses no reviewers, so unless the reviews were sent first, the editor
+assigns them once the copy is up.
+
 An author's revision goes straight to admin reviewers only. It shows as `under_review` with no other reviewer until the
 admin uploads a copy with `PUT /admin/manuscripts/:id/edit`, which assigns the reviewers chosen when the review was
 sent. **Show these as waiting for a copy.**

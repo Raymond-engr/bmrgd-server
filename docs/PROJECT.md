@@ -27,6 +27,8 @@ The backend and dashboards are adapted from UBJH. The public site has its own de
 8. Copyright holder: Biomedical Research Group for Development. The Prof still has to confirm.
 9. There is no registration page. Authors submit without an account. The admin sends sign-in details whenever they choose.
 10. The public article page shows only the published date.
+11. Reviewers only advise. Nothing reaches the author until the editor sends it. The editor can reword every comment and
+    chooses a minor or major revision.
 
 ## Still open: keep as marked placeholders, never invent
 ISSN, DOI prefix, site and API domains, payment account details, the welcome note, the Word template, the blank Copyright

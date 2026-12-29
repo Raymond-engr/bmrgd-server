@@ -8,7 +8,6 @@ import logger from '../../utils/logger';
 import emailService from '../../services/email.service';
 import { Types } from 'mongoose';
 import userService from '../../services/user.service';
-import IncompleteCoAuthor from '../models/incompleteCoAuthor.model';
 
 // Interface for the new manuscript submission request
 interface IManuscriptRequest {
@@ -103,7 +102,6 @@ class SubmitController {
 
       // Process co-authors
       const coAuthorIds: Types.ObjectId[] = [];
-      const incompleteCoAuthorIds: Types.ObjectId[] = [];
       if (coAuthors && coAuthors.length > 0) {
         for (const coAuthor of coAuthors) {
           // Validate co-author ORCID if provided
@@ -115,27 +113,15 @@ class SubmitController {
             return;
           }
 
-          // The form gives no co-author department, so a name and email is enough
-          if (coAuthor.email && coAuthor.name) {
-            const coAuthorId = await userService.findOrCreateUser(
-              coAuthor.email,
-              coAuthor.name,
-              coAuthor.faculty,
-              coAuthor.affiliation,
-              manuscriptId as Types.ObjectId,
-              coAuthor.orcid || undefined
-            );
-            coAuthorIds.push(coAuthorId);
-          } else {
-            const incompleteCoAuthor = new IncompleteCoAuthor({
-              manuscript: manuscriptId,
-              ...coAuthor,
-            });
-            await incompleteCoAuthor.save();
-            incompleteCoAuthorIds.push(
-              incompleteCoAuthor._id as Types.ObjectId
-            );
-          }
+          const coAuthorId = await userService.findOrCreateUser(
+            coAuthor.email!,
+            coAuthor.name,
+            coAuthor.faculty!,
+            coAuthor.affiliation!,
+            manuscriptId as Types.ObjectId,
+            coAuthor.orcid || undefined
+          );
+          coAuthorIds.push(coAuthorId);
         }
       }
 
@@ -155,7 +141,13 @@ class SubmitController {
         keywords,
         submitter: submitterId,
         coAuthors: coAuthorIds,
-        incompleteCoAuthors: incompleteCoAuthorIds,
+        // As typed for this paper: an account keeps the details of its first one
+        authorsAsEntered: [submitter, ...(coAuthors || [])].map((a, i) => ({
+          user: [submitterId, ...coAuthorIds][i],
+          name: a.name,
+          faculty: a.faculty,
+          affiliation: a.affiliation,
+        })),
         pdfFile,
         originalFilename: manuscriptFile.originalname,
         fileSize: manuscriptFile.size,

@@ -37,17 +37,20 @@ const sameInstitution = (a: IUser, b: IUser) => {
   return !!x && !!y && (x.includes(y) || y.includes(x));
 };
 
+const colleagues = (a: IUser, b: IUser) =>
+  !!department(a) && department(a) === department(b) && sameInstitution(a, b);
+
 const notes = (
   reviewer: IUser,
   author: IUser | null,
   manuscript: IManuscript
 ) => ({
   sameField: !!author && !!field(author) && field(author) === field(reviewer),
+  // By the account, or by what was typed on this paper: people move
   sameDepartment:
-    !!author &&
-    !!department(author) &&
-    department(author) === department(reviewer) &&
-    sameInstitution(author, reviewer),
+    (!!author && colleagues(author, reviewer)) ||
+    (!!manuscript.authorsAsEntered?.[0] &&
+      colleagues(manuscript.authorsAsEntered[0] as any as IUser, reviewer)),
   coAuthor: manuscript.coAuthors.some((id: any) =>
     (id._id || id).equals(reviewer._id)
   ),

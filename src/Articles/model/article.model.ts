@@ -32,6 +32,10 @@ export interface IArticle extends Document {
   // Authorship
   author: Types.ObjectId;
   coAuthors: Types.ObjectId[];
+  affiliations?: string[];
+  authorMarks?: number[];
+  correspondingAuthor?: string;
+  authorNames?: { user: Types.ObjectId; name: string }[];
 
   // Provenance
   manuscriptId?: Types.ObjectId;
@@ -131,6 +135,18 @@ const ArticleSchema: Schema<IArticle> = new Schema(
       {
         type: Schema.Types.ObjectId,
         ref: 'User',
+      },
+    ],
+    // As the article page prints them. A mark is an author's place in the list
+    affiliations: [String],
+    authorMarks: [Number],
+    correspondingAuthor: String,
+    // Printed in place of the account's name, wherever an author is populated
+    authorNames: [
+      {
+        _id: false,
+        user: { type: Schema.Types.ObjectId, ref: 'User' },
+        name: String,
       },
     ],
 
@@ -334,6 +350,29 @@ const ArticleSchema: Schema<IArticle> = new Schema(
 );
 
 // Indexes for performance optimization
+// Puts the names typed for this paper on its populated authors
+function printNames(result: any) {
+  for (const article of [result].flat()) {
+    if (!article?.authorNames?.length) continue;
+    const printed = (author: any) => {
+      const typed = article.authorNames.find(
+        (a: any) => String(a.user) === String(author?._id)
+      );
+      // Not populated, or no name was typed for this person
+      if (!typed || !author.name) return author;
+      // A copy: papers in one list share the account they have in common
+      const copy = author.$clone ? author.$clone() : { ...author };
+      copy.name = typed.name;
+      return copy;
+    };
+    article.author = printed(article.author);
+    if (article.coAuthors) article.coAuthors = article.coAuthors.map(printed);
+  }
+}
+
+ArticleSchema.post('find', printNames);
+ArticleSchema.post('findOne', printNames);
+
 ArticleSchema.index({ title: 'text', abstract: 'text', keywords: 'text' });
 ArticleSchema.index({ publishDate: -1 });
 ArticleSchema.index({ author: 1 });

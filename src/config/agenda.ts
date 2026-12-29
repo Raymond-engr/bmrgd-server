@@ -7,6 +7,7 @@ import crossrefService from '../Publication/services/crossref.service';
 import internetArchiveService from '../Publication/services/internetArchive.service';
 import indexingService from '../Publication/services/indexing.service';
 import emailService from '../services/email.service';
+import { sendOverdueReminders } from '../Review_System/services/overdueReminders';
 import logger from '../utils/logger';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
@@ -26,6 +27,13 @@ const agenda = new Agenda({
   }),
   processEvery: '30 seconds',
   maxConcurrency: 5,
+});
+
+// ==================== REVIEW JOBS ====================
+
+agenda.define('review-reminders', async () => {
+  const { remindersSent } = await sendOverdueReminders();
+  logger.info(`Review reminders sent: ${remindersSent}`);
 });
 
 // ==================== PUBLICATION JOBS ====================

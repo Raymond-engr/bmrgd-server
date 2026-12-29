@@ -1,17 +1,12 @@
 import { Request, Response } from 'express';
 import User, { IUser } from '../../model/user.model';
 import Manuscript, {
-  IManuscript,
   ManuscriptStatus,
 } from '../../Manuscript_Submission/models/manuscript.model';
 import Review, {
-  ReviewStatus,
   ReviewType,
-  IReview,
 } from '../models/review.model';
 import asyncHandler from '../../utils/asyncHandler';
-import logger from '../../utils/logger';
-import emailService from '../../services/email.service';
 import { NotFoundError, BadRequestError } from '../../utils/customErrors';
 import { Types } from 'mongoose';
 import { REVIEWERS_PER_PAPER } from '../services/reviewRules';
@@ -22,28 +17,12 @@ import {
   pickReviewers,
 } from '../services/reviewerMatching';
 import { assignReview, reviewDueDate } from '../services/assignReviews';
+import { sendOverdueReminders } from '../services/overdueReminders';
 
 interface IAssignReviewResponse {
   success: boolean;
   message?: string;
   data?: any;
-}
-
-// Define interface for populated review
-interface PopulatedReview extends Omit<IReview, 'manuscript' | 'reviewer'> {
-  reviewer?: {
-    email: string;
-    name: string;
-    _id?: Types.ObjectId;
-  };
-  manuscript?: {
-    title: string;
-    _id?: Types.ObjectId;
-  };
-  dueDate: Date;
-  _id: Types.ObjectId;
-  status: ReviewStatus;
-  save(): Promise<IReview>;
 }
 
 class AssignReviewController {
@@ -186,85 +165,10 @@ class AssignReviewController {
       req: Request,
       res: Response<IAssignReviewResponse>
     ): Promise<void> => {
-      const today = new Date();
-      const threeWeeksAgo = new Date();
-      threeWeeksAgo.setDate(today.getDate() - 21);
-      const fourWeeksAgo = new Date();
-      fourWeeksAgo.setDate(today.getDate() - 28);
-      const fiveWeeksAgo = new Date();
-      fiveWeeksAgo.setDate(today.getDate() - 35);
-      const sixWeeksAgo = new Date();
-      sixWeeksAgo.setDate(today.getDate() - 42);
-
-      // Find reviews that are exactly 3, 4, and 5 weeks overdue
-      const overdueReviews = await Review.find({
-        status: ReviewStatus.IN_PROGRESS,
-        reviewType: ReviewType.HUMAN,
-        dueDate: {
-          $lt: threeWeeksAgo,
-          $gte: sixWeeksAgo,
-        },
-      }).populate<{
-        reviewer: Pick<IUser, 'email' | 'name'>;
-        manuscript: Pick<IManuscript, 'title' | 'manuscriptNumber'>;
-      }>([
-        { path: 'reviewer', select: 'email name' },
-        { path: 'manuscript', select: 'title manuscriptNumber' },
-      ]);
-
-      for (const review of overdueReviews as PopulatedReview[]) {
-        if (review.reviewer && review.manuscript) {
-          const dueDate = new Date(review.dueDate);
-          const daysOverdue = Math.floor(
-            (today.getTime() - dueDate.getTime()) / (1000 * 3600 * 24)
-          );
-
-          let reminderType: '3_WEEKS' | '4_WEEKS' | '5_WEEKS' | null = null;
-
-          if (daysOverdue >= 21 && daysOverdue < 28) {
-            reminderType = '3_WEEKS';
-          } else if (daysOverdue >= 28 && daysOverdue < 35) {
-            reminderType = '4_WEEKS';
-          } else if (daysOverdue >= 35 && daysOverdue < 42) {
-            reminderType = '5_WEEKS';
-          }
-
-          if (reminderType) {
-            try {
-              await emailService.sendOverdueReviewNotification(
-                review.reviewer.email,
-                review.reviewer.name,
-                review.manuscript.title || 'Journal Manuscript',
-                reminderType,
-                (review.manuscript as { manuscriptNumber?: string })
-                  .manuscriptNumber
-              );
-              logger.info(
-                `Sent ${reminderType} overdue reminder to reviewer ${review.reviewer._id} for review ${review._id}`
-              );
-            } catch (error) {
-              logger.error(
-                `Failed to send overdue notification for review ${review._id}:`,
-                error instanceof Error ? error.message : 'Unknown error'
-              );
-            }
-          }
-        }
-      }
-
-      // Mark reviews older than 6 weeks as overdue
-      await Review.updateMany(
-        {
-          status: ReviewStatus.IN_PROGRESS,
-          reviewType: ReviewType.HUMAN,
-          dueDate: { $lt: sixWeeksAgo },
-        },
-        { $set: { status: ReviewStatus.OVERDUE } }
-      );
-
       res.status(200).json({
         success: true,
         message: 'Review deadline check completed',
+        data: await sendOverdueReminders(),
       });
     }
   );

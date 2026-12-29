@@ -40,6 +40,7 @@ export interface IReview extends Document {
   status: ReviewStatus;
   dueDate: Date;
   completedAt?: Date;
+  remindersSent: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -93,6 +94,10 @@ const ReviewSchema: Schema<IReview> = new Schema(
     },
     completedAt: {
       type: Date,
+    },
+    remindersSent: {
+      type: [String],
+      default: [],
     },
   },
   {

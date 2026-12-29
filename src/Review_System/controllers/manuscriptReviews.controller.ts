@@ -250,7 +250,7 @@ class ManuscriptReviewsController {
             (r) => r.status === ReviewStatus.COMPLETED
           ).length,
           pendingReviews: reviews.filter(
-            (r) => r.status === ReviewStatus.IN_PROGRESS
+            (r) => r.status !== ReviewStatus.COMPLETED
           ).length,
           hasHuman: humanReviews.length > 0,
           hasReconciliation: reconciliationReviews.length > 0,

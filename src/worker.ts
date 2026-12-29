@@ -17,6 +17,7 @@ async function startWorker() {
 
   // Start Agenda after DB connection
   await agenda.start();
+  await agenda.every('1 day', 'review-reminders');
   logger.info('Agenda worker started and listening for jobs...');
 }
 

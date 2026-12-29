@@ -77,6 +77,17 @@ assigned. Show the three flags as notes. None of them blocks.
   "sameField": true, "sameDepartment": false, "coAuthor": false }] }
 ```
 
+### Late reviews
+The worker (`npm run worker`) emails a reviewer 3, 4 and 5 weeks after the due date, once each, while the paper is under
+review. A review 6 weeks late is marked `overdue`. `GET /admin/assign-review/check-overdue` does the same on demand:
+```json
+{ "success": true, "message": "Review deadline check completed", "data": { "remindersSent": 2, "overdue": 5 } }
+```
+`overdue` counts unfinished reviews past their due date on papers under review.
+
+A review marked `overdue` can still be saved and submitted. It counts in `overdue` on both statistics routes and in
+`pendingReviews` on the manuscript review detail.
+
 ### Tally and decisions
 A first submission is ready when three reviews are in. A revision needs however many were assigned. `not_publishable`
 is against, the other decisions are in favour. `tally` is on `GET /admin/decisions` items and on

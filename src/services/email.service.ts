@@ -271,6 +271,7 @@ class EmailService {
         'Failed to send overdue review notification:',
         error instanceof Error ? error.message : 'Unknown error'
       );
+      throw error;
     }
   }
 

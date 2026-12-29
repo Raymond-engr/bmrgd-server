@@ -135,7 +135,7 @@ class AdminReviewController {
       const review = await Review.findOne({
         _id: id,
         reviewer: adminId,
-        status: ReviewStatus.IN_PROGRESS,
+        status: { $ne: ReviewStatus.COMPLETED },
       });
 
       if (!review) {
@@ -290,12 +290,12 @@ class AdminReviewController {
         }),
         Review.countDocuments({
           reviewer: adminId,
-          status: ReviewStatus.IN_PROGRESS,
+          status: { $ne: ReviewStatus.COMPLETED },
           dueDate: { $gt: new Date() },
         }),
         Review.countDocuments({
           reviewer: adminId,
-          status: ReviewStatus.IN_PROGRESS,
+          status: { $ne: ReviewStatus.COMPLETED },
           dueDate: { $lte: new Date() },
         }),
       ]);

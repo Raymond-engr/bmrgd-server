@@ -134,6 +134,12 @@ export const assertNoNames = (
   confirmNoNames?: unknown
 ) => {
   if (reviewer && hasRole(reviewer, UserRole.ADMIN)) return;
+  // Not something an editor can confirm: what an old .doc hides stays hidden
+  if (/\.doc$/i.test(manuscript.revisedPdfFile || manuscript.pdfFile || '')) {
+    throw new BadRequestError(
+      'An old .doc file can name its author in ways that cannot be removed. Upload a .docx copy without names before assigning a reviewer.'
+    );
+  }
   if (confirmNoNames === true) return;
   // Set when the admin uploads an edited copy of the file reviewers will get
   let copy = manuscript.originPdfFile;

@@ -165,6 +165,15 @@ before approval. An approved article also carries `affiliations`, `authorMarks` 
 what was typed on the submission form. Article responses, including pending publications, give author names as typed
 for that paper (`authorNames`); manuscript screens still show the account's name.
 
+## Names hidden in Word files
+Since 2026-12-29 a `.docx` downloaded from `/uploads/documents/` comes without the names Word hides in it: document
+properties, the thumbnail, comment text and authors, tracked changes (accepted, so deleted text is gone) and paths on
+the author's computer. The stored file is not changed. A `.docx` that cannot be read answers 400. Names typed in the
+text, headers or pictures stay, so the copy without names is still needed.
+
+`PUT /admin/manuscripts/:id/edit` and `edit-revised` now take `.docx` only. Assigning a non-admin reviewer to a paper
+whose file is `.doc` answers 400, even with `confirmNoNames`.
+
 ## Reviewer dashboard
 
 No response names the author. `GET /reviewsys/:id` gives the paper only these fields: `title`, `abstract`, `keywords`,

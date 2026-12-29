@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import Article, { ArticleType } from '../model/article.model';
 import type { IManuscript } from '../../Manuscript_Submission/models/manuscript.model';
 import logger from '../../utils/logger';
+import authorRecord from './authorRecord';
 
 /**
  * Creates the unpublished article for an approved manuscript, once.
@@ -28,6 +29,7 @@ const createArticleFromManuscript = async (
       pdfFile: manuscript.revisedPdfFile || manuscript.pdfFile,
       author: manuscript.submitter,
       coAuthors: manuscript.coAuthors,
+      ...authorRecord(manuscript.authorsAsEntered || []),
       manuscriptId,
       publicationOptions: {
         doiEnabled: false,

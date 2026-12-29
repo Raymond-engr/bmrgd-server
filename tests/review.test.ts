@@ -102,7 +102,12 @@ async function submit() {
       affiliation: 'A University',
     }),
     coAuthors: JSON.stringify([
-      { name: 'Co Person', email: 'coauthor@example.org' },
+      {
+        name: 'Co Person',
+        email: 'coauthor@example.org',
+        faculty: 'Haematology',
+        affiliation: 'C University',
+      },
     ]),
   };
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
@@ -247,7 +252,7 @@ test('nothing sent to a reviewer names the author', async () => {
     assert.equal(res.status, 200, url);
     assert.doesNotMatch(
       JSON.stringify(res.body),
-      /Ada|ada@|Co Person|submitter|coAuthors|originPdf|originalFilename|manuscriptNumber|copyrightForm/,
+      /Ada|ada@|Co Person|submitter|coAuthors|originPdf|originalFilename|manuscriptNumber|copyrightForm|authorsAsEntered|C University/,
       url
     );
   }

@@ -1,6 +1,8 @@
 /* eslint-disable max-lines */
 import { Request, Response } from 'express';
+import { z } from 'zod';
 import Article, { ArticleType } from '../../Articles/model/article.model';
+import authorRecord from '../../Articles/services/authorRecord';
 import Manuscript from '../../Manuscript_Submission/models/manuscript.model';
 import Volume from '../models/volume.model';
 import Issue from '../models/issue.model';
@@ -27,6 +29,25 @@ interface AdminAuthenticatedRequest extends Request {
     role: string;
   };
 }
+
+const authorDetailsSchema = z.array(
+  z.object({
+    user: z.string(),
+    name: z.string().trim().optional(),
+    faculty: z.string().trim().optional(),
+    affiliation: z.string().trim().optional(),
+  })
+);
+
+// Sent with a file, so it arrives as JSON text
+const readAuthorDetails = (text?: string) => {
+  if (!text) return [];
+  try {
+    return authorDetailsSchema.parse(JSON.parse(text));
+  } catch {
+    throw new BadRequestError('The author details could not be read');
+  }
+};
 
 class PublicationController {
   // Get manuscripts ready for publication (approved articles without published status)
@@ -226,23 +247,36 @@ class PublicationController {
         throw new NotFoundError('Author not found');
       }
 
-      let validCoAuthors: IUser[] = [];
-      if (coAuthorIds && Array.isArray(coAuthorIds) && coAuthorIds.length > 0) {
-        // Filter out empty strings and ensure all are valid strings
-        const validIds = coAuthorIds.filter(
-          (id) => id && typeof id === 'string' && id.trim()
-        );
-
-        if (validIds.length > 0) {
-          validCoAuthors = await User.find({
-            _id: { $in: validIds },
-          });
-
-          if (validCoAuthors.length !== validIds.length) {
-            throw new BadRequestError('One or more co-authors not found');
-          }
-        }
+      // In the order the editor chose, which is the order they are printed in
+      const coAuthorList: string[] = [coAuthorIds]
+        .flat()
+        .filter((id) => typeof id === 'string' && id.trim());
+      if (
+        new Set([String(authorId), ...coAuthorList]).size !==
+        coAuthorList.length + 1
+      ) {
+        throw new BadRequestError('List each author once');
       }
+
+      const found = await User.find({ _id: { $in: coAuthorList } });
+      if (found.length !== coAuthorList.length) {
+        throw new BadRequestError('One or more co-authors not found');
+      }
+      const validCoAuthors: IUser[] = coAuthorList.map(
+        (id) => found.find((u) => String(u._id) === id)!
+      );
+
+      // Each author as typed for this paper; the account fills what was not sent
+      const typed = readAuthorDetails(req.body.authorDetails);
+      const authors = [author, ...validCoAuthors].map((user) => {
+        const details = typed.find((d) => d.user === String(user._id));
+        return {
+          user: user._id as Types.ObjectId,
+          name: details?.name || user.name,
+          faculty: details?.faculty || user.faculty,
+          affiliation: details?.affiliation || user.affiliation,
+        };
+      });
 
       const pdfFile = `${process.env.API_URL || 'http://localhost:3000'}/uploads/manual_articles/${req.file.filename}`;
 
@@ -253,6 +287,7 @@ class PublicationController {
         pdfFile,
         author: authorId,
         coAuthors: validCoAuthors.map((a) => a._id),
+        ...authorRecord(authors),
         volume: volumeId,
         issue: issueId,
         articleType: articleType || ArticleType.RESEARCH,
@@ -489,6 +524,7 @@ class PublicationController {
           { doi: searchRegex },
           { author: { $in: matchingUserIds } },
           { coAuthors: { $in: matchingUserIds } },
+          { 'authorNames.name': searchRegex },
         ],
       };
 
@@ -551,7 +587,7 @@ class PublicationController {
         .populate('issue', 'issueNumber')
         .limit(parseInt(limit as string, 10))
         .select(
-          '_id title abstract doi volume issue author coAuthors articleType publishDate'
+          '_id title abstract doi volume issue author coAuthors authorNames articleType publishDate'
         )
         .sort({ publishDate: -1 })
         .lean();

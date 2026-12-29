@@ -141,6 +141,10 @@ needs no payment. A custom DOI skips only DOI registration. Disable Publish unti
 Publishing, a manual upload and replacing the PDF also set `pdfSize` and `firstPageImage` on the article, which takes
 about a second. Nothing needs sending. A PDF that cannot be drawn is still published, without `firstPageImage`.
 
+A manual upload prints co-authors in the order `coAuthorIds[]` arrives, and answers 400 if an author is listed twice. It
+takes an optional `authorDetails`, JSON text of `[{ user, name, faculty, affiliation }]`, for what to print on this
+paper; anything left out comes from the account. `authorId` is the author readers write to.
+
 `GET /publication/services` (new) says which switches to enable:
 ```json
 { "success": true, "data": { "doi": false, "internetArchive": false, "notifications": true } }
@@ -155,8 +159,11 @@ if it already has it. Someone with a password gets a sign-in link and keeps it. 
 `resend-credentials` do the same, so "resend" no longer resets a password. Deleting a reviewer or author removes that
 role, and the account only if it has no other.
 
-A co-author without an email is kept in `incompleteCoAuthors` and does not appear on the published article until
-completed before approval.
+Since 2026-12-28 a new submission needs an email, department and institution for every co-author, so none is added to
+`incompleteCoAuthors`. Older records keep theirs: such a co-author appears on the published article only if completed
+before approval. An approved article also carries `affiliations`, `authorMarks` and `correspondingAuthor`, built from
+what was typed on the submission form. Article responses, including pending publications, give author names as typed
+for that paper (`authorNames`); manuscript screens still show the account's name.
 
 ## Reviewer dashboard
 

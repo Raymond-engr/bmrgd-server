@@ -14,10 +14,13 @@ Everything not listed here works as it does in UBJH, with the same paths and fie
 | `abstract` | text | 100 characters or more, 250 words at most |
 | `keywords` | JSON array | Three to six |
 | `submitter` | JSON | `name`, `email`, `phoneNumber` (NEW), `faculty`, `affiliation`, and `orcid` (now optional) |
-| `coAuthors` | JSON array | `name`, and optional `email`, `faculty`, `affiliation`, `orcid` |
+| `coAuthors` | JSON array | `name`, `email`, `faculty`, `affiliation` (all required since 2026-12-28), and optional `orcid` |
 
-The form's "Department" field is sent as `faculty`, and "Institution" as `affiliation`. The form has one box for a
-co-author's department and institution: send it as `affiliation`.
+The form's "Department" field is sent as `faculty`, and "Institution" as `affiliation`, for the submitter and for each
+co-author. A published paper's `affiliations`, `authorMarks` and `correspondingAuthor` come from these. Each author
+needs a different email, ignoring capitals, or the answer is 400.
+
+Public article responses give each author's name as typed for that paper, which can differ from the account's.
 Returns 201 with `data: { manuscriptId, manuscriptNumber }`. Show `manuscriptNumber`, such as `BMRGD-2026-0001`.
 
 ## Contact

@@ -67,6 +67,13 @@ export interface IManuscript extends Document {
   submitter: Types.ObjectId; // Reference to User (primary author)
   coAuthors: Types.ObjectId[]; // Co-authors who are also users or will be users as they'll be created as users upon submission
   incompleteCoAuthors: Types.ObjectId[]; // Co-authors with incomplete information
+  /** Each author as typed for this paper: the submitter, then the co-authors. */
+  authorsAsEntered?: {
+    user: Types.ObjectId;
+    name: string;
+    faculty: string;
+    affiliation: string;
+  }[];
 
   // Workflow Status
   status: ManuscriptStatus;
@@ -188,6 +195,15 @@ const ManuscriptSchema: Schema<IManuscript> = new Schema(
       {
         type: Schema.Types.ObjectId,
         ref: 'User',
+      },
+    ],
+    authorsAsEntered: [
+      {
+        _id: false,
+        user: { type: Schema.Types.ObjectId, ref: 'User' },
+        name: String,
+        faculty: String,
+        affiliation: String,
       },
     ],
     incompleteCoAuthors: [

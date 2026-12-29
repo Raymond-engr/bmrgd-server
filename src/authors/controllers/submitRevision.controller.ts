@@ -75,6 +75,7 @@ class SubmitRevisionController {
         submitter: original.submitter._id,
         coAuthors: original.coAuthors,
         incompleteCoAuthors: original.incompleteCoAuthors,
+        authorsAsEntered: original.authorsAsEntered,
         pdfFile,
         originalFilename: req.file.originalname,
         fileSize: req.file.size,

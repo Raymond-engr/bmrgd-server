@@ -46,7 +46,14 @@ function paper(change: Record<string, any> = {}) {
       faculty: 'Pharmacology',
       affiliation: 'A University',
     },
-    coAuthors: [{ name: 'Bo Second', email: 'bo@example.org' }],
+    coAuthors: [
+      {
+        name: 'Bo Second',
+        email: 'bo@example.org',
+        faculty: 'Haematology',
+        affiliation: 'B University',
+      },
+    ],
     manuscriptName: 'Ada Writer paper.doc',
     copyrightName: 'Ada Writer form.pdf',
     ...change,
@@ -94,7 +101,6 @@ test('a paper is saved with a number and nameless files', async () => {
   assert.equal(m.submitter.phoneNumber, '+000 000');
   assert.doesNotMatch(m.pdfFile, /Ada/i);
   assert.match(m.pdfFile, /uploads\/documents\/[0-9a-f-]{36}\.doc$/);
-  // the co-author has no department, and must still be on the paper
   assert.deepEqual(m.coAuthors.map((c: any) => c.name), ['Bo Second']);
   assert.ok(list(dirs[1]).includes(m.copyrightFormName));
   assert.ok(!list(dirs[0]).includes(m.copyrightFormName));

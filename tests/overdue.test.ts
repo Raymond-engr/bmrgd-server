@@ -75,7 +75,8 @@ async function asReviewer(method: string, url: string, body?: object) {
 }
 
 const check = () => ctx.call('GET', '/admin/assign-review/check-overdue');
-const reminders = () => ctx.mail.filter((m) => /overdue/i.test(m.subject));
+const reminders = () =>
+  ctx.mail.filter((m) => /review is (due|overdue)/i.test(m.subject));
 const reload = (review: any) => Review.findById(review._id);
 const clear = async () => {
   await Review.deleteMany({});
@@ -84,23 +85,25 @@ const clear = async () => {
 
 test('each reminder goes out once, and only while a paper waits', async () => {
   await clear();
-  await lateReview(10);
-  const three = await lateReview(22);
-  await lateReview(29);
-  await lateReview(36);
-  await lateReview(22, { status: 'approved' });
-  await lateReview(22, { isArchived: true });
-  await lateReview(22, {}, { status: 'completed' });
+  await lateReview(-3);
+  const soon = await lateReview(-0.5);
+  const due = await lateReview(0);
+  await lateReview(8);
+  await lateReview(15);
+  await lateReview(8, { status: 'approved' });
+  await lateReview(8, { isArchived: true });
+  await lateReview(8, {}, { status: 'completed' });
 
   const first = await check();
   assert.equal(first.status, 200, first.body.message);
-  assert.equal(first.body.data.remindersSent, 3);
-  assert.equal(first.body.data.overdue, 4);
+  assert.equal(first.body.data.remindersSent, 4);
+  // Due today counts, due tomorrow does not yet
+  assert.equal(first.body.data.overdue, 3);
   assert.deepEqual(
     reminders()
-      .map((m) => /(\d)-week overdue/.exec(m.html)?.[1])
+      .map((m) => /(is due on|was due on|1 week overdue|2 weeks overdue)/.exec(m.html)?.[1])
       .sort(),
-    ['3', '4', '5']
+    ['1 week overdue', '2 weeks overdue', 'is due on', 'was due on']
   );
   for (const m of reminders()) {
     assert.equal(m.to, 'late@example.org');
@@ -109,19 +112,21 @@ test('each reminder goes out once, and only while a paper waits', async () => {
 
   const again = await check();
   assert.equal(again.body.data.remindersSent, 0);
-  assert.equal(reminders().length, 3);
+  assert.equal(reminders().length, 4);
+  assert.deepEqual([...(await reload(soon)).remindersSent], ['DUE']);
 
   // A week later the next one is due
   await Review.updateOne(
-    { _id: three._id },
-    { $set: { dueDate: new Date(Date.now() - 29 * DAY) } }
+    { _id: due._id },
+    { $set: { dueDate: new Date(Date.now() - 8 * DAY) } }
   );
   assert.equal((await check()).body.data.remindersSent, 1);
+  assert.deepEqual([...(await reload(due)).remindersSent], ['DUE', '1_WEEK']);
 });
 
 test('a reminder that could not be sent is tried again', async () => {
   await clear();
-  const review = await lateReview(22);
+  const review = await lateReview(8);
   const transporter = (
     (await import('../src/services/email.service')).default as any
   ).transporter;
@@ -140,9 +145,9 @@ test('a reminder that could not be sent is tried again', async () => {
 
 test('a new reviewer starts the reminders again', async () => {
   await clear();
-  const review = await lateReview(22);
+  const review = await lateReview(8);
   await check();
-  assert.deepEqual([...(await reload(review)).remindersSent], ['3_WEEKS']);
+  assert.deepEqual([...(await reload(review)).remindersSent], ['1_WEEK']);
 
   const next = await ctx.User.create({
     name: 'Next Reviewer',
@@ -163,7 +168,7 @@ test('a new reviewer starts the reminders again', async () => {
 
 test('a review marked overdue is still counted and can be saved', async () => {
   await clear();
-  const review = await lateReview(50);
+  const review = await lateReview(22);
   await check();
   assert.equal((await reload(review)).status, 'overdue');
 

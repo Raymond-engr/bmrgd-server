@@ -4,20 +4,12 @@ export const overdueReviewTemplate = (
   reviewerName: string,
   manuscriptTitle: string,
   reviewUrl: string,
-  reminderType: '3_WEEKS' | '4_WEEKS' | '5_WEEKS'
+  reminderType: '1_WEEK' | '2_WEEKS'
 ): string => {
-  let reminderMessage = '';
-  switch (reminderType) {
-    case '3_WEEKS':
-      reminderMessage = 'This is a 3-week overdue reminder.';
-      break;
-    case '4_WEEKS':
-      reminderMessage = 'This is a 4-week overdue reminder.';
-      break;
-    case '5_WEEKS':
-      reminderMessage = 'This is a 5-week overdue reminder. Further action may be taken if the review is not submitted soon.';
-      break;
-  }
+  const reminderMessage =
+    reminderType === '1_WEEK'
+      ? 'Your review is 1 week overdue.'
+      : 'Your review is 2 weeks overdue. Further action may be taken if it is not submitted soon.';
 
   return `
 <html>

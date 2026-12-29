@@ -10,6 +10,7 @@ import validateEnv from '../utils/validateEnv';
 import { ManuscriptStatus } from '../Manuscript_Submission/models/manuscript.model';
 import {
   overdueReviewTemplate,
+  reviewDueTemplate,
   reconciliationAssignmentTemplate,
   reviewAssignmentTemplate,
   manuscriptNotificationTemplate,
@@ -244,11 +245,43 @@ class EmailService {
     }
   }
 
+  async sendReviewDueNotification(
+    email: string,
+    reviewerName: string,
+    manuscriptTitle: string,
+    dueDate: Date,
+    manuscriptNumber?: string
+  ): Promise<void> {
+    try {
+      await this.transporter.sendMail({
+        from: this.emailFrom,
+        to: email,
+        subject: numberedSubject('Your review is due', manuscriptNumber),
+        html: numberedBody(
+          reviewDueTemplate(
+            escapeHtml(reviewerName),
+            escapeHtml(manuscriptTitle),
+            `${this.frontendUrl}/reviewer/dashboard`,
+            dueDate
+          ),
+          manuscriptNumber
+        ),
+      });
+      logger.info(`Review due reminder sent to: ${email}`);
+    } catch (error) {
+      logger.error(
+        'Failed to send review due reminder:',
+        error instanceof Error ? error.message : 'Unknown error'
+      );
+      throw error;
+    }
+  }
+
   async sendOverdueReviewNotification(
     email: string,
     reviewerName: string,
     manuscriptTitle: string,
-    reminderType: '3_WEEKS' | '4_WEEKS' | '5_WEEKS',
+    reminderType: '1_WEEK' | '2_WEEKS',
     manuscriptNumber?: string
   ): Promise<void> {
     const safeName = escapeHtml(reviewerName);

@@ -78,8 +78,8 @@ assigned. Show the three flags as notes. None of them blocks.
 ```
 
 ### Late reviews
-The worker (`npm run worker`) emails a reviewer 3, 4 and 5 weeks after the due date, once each, while the paper is under
-review. A review 6 weeks late is marked `overdue`. `GET /admin/assign-review/check-overdue` does the same on demand:
+The worker (`npm run worker`) emails a reviewer on the due date and 1 and 2 weeks after it, once each, while the paper
+is under review. A review 3 weeks late is marked `overdue`. `GET /admin/assign-review/check-overdue` does the same on demand:
 ```json
 { "success": true, "message": "Review deadline check completed", "data": { "remindersSent": 2, "overdue": 5 } }
 ```

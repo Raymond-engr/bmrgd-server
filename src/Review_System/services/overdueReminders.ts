@@ -1,4 +1,4 @@
-// Reminds reviewers whose review is late. The worker runs this daily, and the admin can run it at any time.
+// Reminds reviewers when a review is due and while it is late. The worker runs this daily, and the admin can run it at any time.
 import '../../model/user.model'; // the worker has not loaded it, and reminders need the reviewer
 import Manuscript, {
   ManuscriptStatus,
@@ -7,13 +7,14 @@ import Review, { ReviewStatus, ReviewType } from '../models/review.model';
 import emailService from '../../services/email.service';
 
 const DAY = 24 * 60 * 60 * 1000;
-// Days past the due date at which each reminder goes out, latest first
+// Days past the due date at which each reminder goes out, latest first. Authors are told review takes 2 to 4
+// weeks and a review is due after 3, so these have to follow closely. The first goes out up to a day early.
 const REMINDERS = [
-  { after: 35, type: '5_WEEKS' },
-  { after: 28, type: '4_WEEKS' },
-  { after: 21, type: '3_WEEKS' },
+  { after: 14, type: '2_WEEKS' },
+  { after: 7, type: '1_WEEK' },
+  { after: -1, type: 'DUE' },
 ] as const;
-const MARKED_OVERDUE_AFTER = 42;
+const MARKED_OVERDUE_AFTER = 21;
 
 export const sendOverdueReminders = async () => {
   const now = Date.now();
@@ -31,7 +32,7 @@ export const sendOverdueReminders = async () => {
   const reviews = await Review.find({
     ...late,
     status: ReviewStatus.IN_PROGRESS,
-    dueDate: { $lt: daysAgo(21), $gte: daysAgo(MARKED_OVERDUE_AFTER) },
+    dueDate: { $lt: daysAgo(-1), $gte: daysAgo(MARKED_OVERDUE_AFTER) },
   }).populate<{
     reviewer: { email: string; name: string } | null;
     manuscript: { title: string; manuscriptNumber?: string };
@@ -43,8 +44,8 @@ export const sendOverdueReminders = async () => {
   let remindersSent = 0;
   for (const review of reviews) {
     const { reviewer, manuscript } = review;
-    const days = Math.floor((now - review.dueDate.getTime()) / DAY);
-    const type = REMINDERS.find((r) => days >= r.after)?.type;
+    const days = (now - review.dueDate.getTime()) / DAY;
+    const type = REMINDERS.find((r) => days > r.after)?.type;
     if (!reviewer || !type) continue;
 
     // Noted before sending, so two runs at once cannot both send it
@@ -56,13 +57,23 @@ export const sendOverdueReminders = async () => {
     if (!claim.modifiedCount) continue;
 
     try {
-      await emailService.sendOverdueReviewNotification(
-        reviewer.email,
-        reviewer.name,
-        manuscript.title || 'Journal Manuscript',
-        type,
-        manuscript.manuscriptNumber
-      );
+      const to = [reviewer.email, reviewer.name] as const;
+      const title = manuscript.title || 'Journal Manuscript';
+      if (type === 'DUE') {
+        await emailService.sendReviewDueNotification(
+          ...to,
+          title,
+          review.dueDate,
+          manuscript.manuscriptNumber
+        );
+      } else {
+        await emailService.sendOverdueReviewNotification(
+          ...to,
+          title,
+          type,
+          manuscript.manuscriptNumber
+        );
+      }
       remindersSent++;
     } catch {
       // The email service has logged it. Forget the note so it is tried again.

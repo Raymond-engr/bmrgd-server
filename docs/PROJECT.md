@@ -29,6 +29,8 @@ The backend and dashboards are adapted from UBJH. The public site has its own de
 10. The public article page shows only the published date.
 11. Reviewers only advise. Nothing reaches the author until the editor sends it. The editor can reword every comment and
     chooses a minor or major revision.
+12. A review is due after 3 weeks. The reviewer is reminded on the due date and 1 and 2 weeks after it, so that the
+    public "2 to 4 weeks" for review can be kept.
 
 ## Still open: keep as marked placeholders, never invent
 ISSN, DOI prefix, site and API domains, payment account details, the welcome note, the Word template, the blank Copyright

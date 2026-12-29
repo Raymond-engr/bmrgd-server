@@ -1,5 +1,6 @@
 // Import all email templates
 import { overdueReviewTemplate } from './overdueReview.template';
+import { reviewDueTemplate } from './reviewDue.template';
 import { reconciliationAssignmentTemplate } from './reconciliationAssignment.template';
 import { reviewAssignmentTemplate } from './reviewAssignment.template';
 import { manuscriptNotificationTemplate } from './manuscriptNotification.template';
@@ -18,6 +19,7 @@ export {
   manuscriptStatusUpdateTemplate,
   manuscriptArchiveNotificationTemplate,
   overdueReviewTemplate,
+  reviewDueTemplate,
   reconciliationAssignmentTemplate,
   reviewAssignmentTemplate,
   manuscriptNotificationTemplate,

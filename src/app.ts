@@ -7,6 +7,7 @@ import cookieParser from 'cookie-parser';
 import morgan from 'morgan';
 import YAML from 'yamljs';
 import compression from 'compression';
+import serveDocuments from './middleware/serveDocuments';
 import routes from './routes/index';
 import errorHandler from './middleware/errorHandler';
 import notFound from './middleware/notFound';
@@ -58,6 +59,9 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   logger.info(`${req.method} ${redact(req.url)}`);
   next();
 });
+
+// Word files are cleaned of hidden names on the way out
+app.use('/uploads/documents', serveDocuments);
 
 // The site and dashboards are on other origins and show these files
 app.use(

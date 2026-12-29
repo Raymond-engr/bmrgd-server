@@ -4,7 +4,6 @@ import {
   checkTypes,
   documentsDir,
   fileStorage,
-  MANUSCRIPT_TYPES,
   removeUploadsIfRefused,
 } from '../utils/manuscriptFiles';
 import express, { Request } from 'express';
@@ -41,10 +40,11 @@ const paymentSchema = z.object({
   }),
 });
 
+// The copy without names must be .docx: an old .doc cannot be cleaned
 const upload = multer({
   storage: fileStorage(() => documentsDir),
   fileFilter: acceptFiles({
-    file: MANUSCRIPT_TYPES,
+    file: ['.docx'],
   }),
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit for manuscripts
 });

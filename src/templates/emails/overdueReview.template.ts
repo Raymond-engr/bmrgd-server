@@ -6,10 +6,11 @@ export const overdueReviewTemplate = (
   reviewUrl: string,
   reminderType: '1_WEEK' | '2_WEEKS'
 ): string => {
-  const reminderMessage =
-    reminderType === '1_WEEK'
-      ? 'Your review is 1 week overdue.'
-      : 'Your review is 2 weeks overdue. Further action may be taken if it is not submitted soon.';
+  let reminderMessage = 'Your review is 1 week overdue.';
+  if (reminderType === '2_WEEKS') {
+    reminderMessage =
+      'Your review is 2 weeks overdue. Further action may be taken if it is not submitted soon.';
+  }
 
   return `
 <html>
